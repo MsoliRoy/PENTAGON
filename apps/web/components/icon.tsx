@@ -5,7 +5,7 @@ export type IconName =
   | "settings" | "chevron-down" | "chevron-right" | "log-out" | "menu"
   | "close" | "arrow-up-right" | "lock" | "layers" | "command" | "workflow"
   | "check-circle" | "database" | "clock" | "sparkles" | "users" | "globe"
-  | "briefcase" | "panel" | "plus";
+  | "briefcase" | "panel" | "plus" | "key-round" | "copy";
 
 const paths: Record<IconName, ReactNode> = {
   grid: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /></>,
@@ -34,6 +34,8 @@ const paths: Record<IconName, ReactNode> = {
   briefcase: <><rect x="3" y="7" width="18" height="14" rx="2" /><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2" /></>,
   panel: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18" /></>,
   plus: <><path d="M12 5v14M5 12h14" /></>,
+  "key-round": <><circle cx="8" cy="15" r="3" /><path d="m10.2 12.8 8.8-8.8 2 2-2 2 1.5 1.5-2 2-1.5-1.5-4.8 4.8" /></>,
+  copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></>,
 };
 
 export function Icon({
