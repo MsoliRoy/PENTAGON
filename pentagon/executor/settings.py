@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -14,6 +16,10 @@ class ExecutorSettings(BaseSettings):
     heartbeat_interval_seconds: int = Field(default=20, ge=5, le=30)
     request_timeout_seconds: int = Field(default=120, ge=10, le=600)
     max_output_tokens: int = Field(default=1024, ge=128, le=4096)
+    sandbox_memory_mb: int = Field(default=512, ge=256, le=768)
+    sandbox_cpu_seconds: int = Field(default=180, ge=30, le=600)
+    sandbox_max_processes: int = Field(default=8, ge=2, le=16)
+    sandbox_max_open_files: int = Field(default=32, ge=16, le=128)
 
     @field_validator("worker_token")
     @classmethod
@@ -27,8 +33,14 @@ class ExecutorSettings(BaseSettings):
     @classmethod
     def validate_http_endpoint(cls, value: str) -> str:
         endpoint = value.strip().rstrip("/")
-        if not endpoint.startswith(("http://", "https://")):
-            raise ValueError("Worker endpoints must use HTTP or HTTPS.")
+        try:
+            parsed = urlsplit(endpoint)
+        except ValueError:
+            raise ValueError("Worker endpoints must use a valid HTTP or HTTPS URL.") from None
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            raise ValueError("Worker endpoints must use a valid HTTP or HTTPS URL.")
+        if parsed.username or parsed.password or parsed.fragment:
+            raise ValueError("Worker endpoint URLs cannot contain credentials or fragments.")
         return endpoint
 
     @field_validator("worker_instance_id")
