@@ -26,6 +26,11 @@ export function ApprovalCentre() {
   const [actionKey, setActionKey] = useState("");
   const [riskLevel, setRiskLevel] = useState<"low" | "medium" | "high" | "critical">("medium");
   const [requiredApprovals, setRequiredApprovals] = useState("1");
+  const [requestActionKey, setRequestActionKey] = useState("");
+  const [resourceType, setResourceType] = useState("operation");
+  const [requestTitle, setRequestTitle] = useState("");
+  const [requestReason, setRequestReason] = useState("");
+  const [requestPayload, setRequestPayload] = useState("{}");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -54,6 +59,7 @@ export function ApprovalCentre() {
 
   const canManagePolicy = context?.permissions.includes("policy.manage") ?? false;
   const canDecide = context?.permissions.includes("approval.decide") ?? false;
+  const canRequest = context?.permissions.includes("approval.request") ?? false;
 
   async function createRule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,6 +91,48 @@ export function ApprovalCentre() {
     }
   }
 
+  async function submitRequest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving("request");
+    setError("");
+    let parsedPayload: Record<string, unknown>;
+    try {
+      const parsed: unknown = JSON.parse(requestPayload);
+      if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("The action payload must be a JSON object.");
+      }
+      parsedPayload = parsed as Record<string, unknown>;
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Provide a valid JSON object.");
+      setSaving("");
+      return;
+    }
+    try {
+      const response = await fetch("/api/approvals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action_key: requestActionKey.trim(),
+          resource_type: resourceType.trim(),
+          title: requestTitle.trim(),
+          reason: requestReason.trim(),
+          payload: parsedPayload,
+        }),
+      });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      setRequestActionKey("");
+      setResourceType("operation");
+      setRequestTitle("");
+      setRequestReason("");
+      setRequestPayload("{}");
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Approval request could not be submitted.");
+    } finally {
+      setSaving("");
+    }
+  }
+
   async function decide(approval: ApprovalRequest, decision: "approved" | "rejected") {
     setSaving(approval.id);
     setError("");
@@ -110,6 +158,21 @@ export function ApprovalCentre() {
         <Icon name="shield-check" size={17} />
         <div><strong>Approval records do not execute actions</strong><span>Approval records preserve the reviewed action payload and required authority. A separate execution service must re-check policy, approval status and expiry before any external side effect.</span></div>
       </div>
+
+      {canRequest ? (
+        <form className="module-create-form" onSubmit={submitRequest}>
+          <div className="module-form-heading"><div><span className="eyebrow">GOVERNED ACTION REQUEST</span><h2>Submit for authorisation</h2></div><span className="form-side-note">Policy required</span></div>
+          <div className="form-fields request-form-grid">
+            <label><span>Action key</span><input value={requestActionKey} onChange={(event) => setRequestActionKey(event.target.value.toLowerCase().replace(/\s+/g, "."))} placeholder="external.message.send" pattern="^[a-z][a-z0-9_.-]*$" minLength={3} maxLength={120} required /></label>
+            <label><span>Resource type</span><input value={resourceType} onChange={(event) => setResourceType(event.target.value)} minLength={2} maxLength={80} required /></label>
+            <label className="request-field-wide"><span>Request title</span><input value={requestTitle} onChange={(event) => setRequestTitle(event.target.value)} placeholder="Describe the proposed operation" minLength={3} maxLength={240} required /></label>
+            <label className="request-field-wide"><span>Reason for the action</span><textarea value={requestReason} onChange={(event) => setRequestReason(event.target.value)} placeholder="Explain the business purpose and expected outcome" minLength={10} maxLength={4000} required /></label>
+            <label className="request-field-wide"><span>Action payload <small>JSON metadata only</small></span><textarea className="payload-editor" value={requestPayload} onChange={(event) => setRequestPayload(event.target.value)} spellCheck={false} rows={4} required /></label>
+            <div className="agent-submit"><button className="primary-action" type="submit" disabled={saving === "request" || requestActionKey.trim().length < 3 || requestTitle.trim().length < 3 || requestReason.trim().length < 10}><Icon name="shield-check" size={15} /> {saving === "request" ? "Submitting…" : "Submit for approval"}</button></div>
+          </div>
+          <p className="form-footnote">A matching enabled workspace policy is mandatory. Do not include passwords, API keys, tokens, credentials or other secrets in the payload.</p>
+        </form>
+      ) : null}
 
       {canManagePolicy ? (
         <form className="module-create-form" onSubmit={createRule}>

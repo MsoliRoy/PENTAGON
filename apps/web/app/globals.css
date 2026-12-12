@@ -654,3 +654,18 @@ button { color: inherit; }
 .context-unavailable > svg { color: var(--gold); }
 .context-unavailable strong { color: #dce4eb; font-size: 12px; }
 .context-unavailable span { max-width: 420px; text-align: center; line-height: 1.6; }
+
+.form-fields textarea {
+  width: 100%; min-width: 0; min-height: 76px; padding: 10px 11px; resize: vertical;
+  border: 1px solid var(--border-strong); border-radius: 7px;
+  background: #0a1725; color: #e5ebf2; outline: none; font: 10px/1.6 ui-sans-serif, system-ui;
+}
+.form-fields textarea:focus { border-color: rgba(189,161,112,.65); box-shadow: 0 0 0 2px rgba(189,161,112,.08); }
+.form-fields textarea::placeholder { color: #68798a; }
+.form-fields .payload-editor { font: 9px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.request-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.request-field-wide { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  .request-form-grid { grid-template-columns: 1fr; }
+  .request-field-wide { grid-column: auto; }
+}
