@@ -114,7 +114,7 @@ async def test_agent_run_requires_approval_and_uses_scoped_worker_lease() -> Non
                     "execution_mode, capabilities, requested_tools, tool_grants) "
                     "VALUES (:id, :org_id, :workspace_id, :created_by, 'runtime-advisor', "
                     "'Runtime Advisor', 'active', 'advisory', "
-                    "'["research"]'::json, '[]'::json, '[]'::json)"
+                    "json_build_array('research'), '[]'::json, '[]'::json)"
                 ),
                 {
                     "id": agent_id,
