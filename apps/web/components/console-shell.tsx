@@ -292,7 +292,15 @@ export function ConsoleShell({ initialSession, children }: ConsoleShellProps) {
           </div>
         ) : null}
 
-        <div className="content-wrap">{children}</div>
+        <div className="content-wrap">
+          {contextLoading ? (
+            <div className="context-verification"><span className="status-dot" /> Verifying organisation and workspace access…</div>
+          ) : activeContext ? (
+            children
+          ) : (
+            <div className="context-unavailable"><Icon name="lock" size={22} /><strong>No active workspace context</strong><span>{contextError || "Select an organisation and workspace you are authorised to access."}</span></div>
+          )}
+        </div>
         <footer className="console-footer">
           <span>PENTAGON <i /> PRIVATE EXECUTIVE ENVIRONMENT</span>
           <span>{activeContext ? `ROLE: ${activeContext.workspace_role.toUpperCase()}` : contextLoading ? "VERIFYING CONTEXT…" : "NO ACTIVE CONTEXT"}</span>

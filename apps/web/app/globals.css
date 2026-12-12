@@ -645,3 +645,12 @@ button { color: inherit; }
   .approval-metadata { flex-direction: column; gap: 5px; }
   .audit-event-time { grid-column: 2 / -1; }
 }
+
+.context-verification, .context-unavailable {
+  min-height: 220px; display: flex; align-items: center; justify-content: center; gap: 10px;
+  color: var(--muted); font-size: 11px;
+}
+.context-unavailable { flex-direction: column; border: 1px dashed var(--border-strong); border-radius: 12px; }
+.context-unavailable > svg { color: var(--gold); }
+.context-unavailable strong { color: #dce4eb; font-size: 12px; }
+.context-unavailable span { max-width: 420px; text-align: center; line-height: 1.6; }
