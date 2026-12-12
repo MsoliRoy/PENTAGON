@@ -433,6 +433,10 @@ async def test_agent_run_requires_approval_and_uses_scoped_worker_lease() -> Non
                 {"workspace_id": workspace_id},
             )
             await connection.execute(
+                text("DELETE FROM model_usage_events WHERE workspace_id = :workspace_id"),
+                {"workspace_id": workspace_id},
+            )
+            await connection.execute(
                 text("DELETE FROM agent_runs WHERE workspace_id = :workspace_id"),
                 {"workspace_id": workspace_id},
             )
