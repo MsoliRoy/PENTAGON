@@ -4,7 +4,10 @@ from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-from pentagon.core.config import settings
+from pentagon.core.config import (
+    settings,
+    validate_migration_database_credentials,
+)
 from pentagon.core.database import Base
 from pentagon.governance import approval_models as approval_models  # noqa: F401
 from pentagon.governance import models as governance_models  # noqa: F401
@@ -17,6 +20,11 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 database_url = settings.migration_database_url or settings.database_url
+validate_migration_database_credentials(
+    settings.migration_database_url,
+    settings.database_url,
+    settings.environment,
+)
 config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 target_metadata = Base.metadata
 

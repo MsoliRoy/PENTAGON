@@ -1,4 +1,3 @@
-
 services:
   db:
     image: postgres:17-alpine
@@ -25,6 +24,8 @@ services:
       context: .
       dockerfile: apps/api/Dockerfile
     environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DATABASE_URL: postgresql+asyncpg://pentagon_app:${PENTAGON_APP_DB_PASSWORD:-local-app-password-change-me}@db:5432/pentagon
       MIGRATION_DATABASE_URL: postgresql+asyncpg://pentagon_migrator:${PENTAGON_DB_PASSWORD:-local-migrator-password-change-me}@db:5432/pentagon
     depends_on:
       db:
@@ -39,12 +40,12 @@ services:
       dockerfile: apps/api/Dockerfile
     restart: unless-stopped
     environment:
-      ENVIRONMENT: development
+      ENVIRONMENT: ${ENVIRONMENT:-development}
       DATABASE_URL: postgresql+asyncpg://pentagon_app:${PENTAGON_APP_DB_PASSWORD:-local-app-password-change-me}@db:5432/pentagon
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-local-only-change-this-secret-before-use-000000000000}
-      JWT_ISSUER: pentagon
-      JWT_AUDIENCE: pentagon-api
-      ACCESS_TOKEN_MINUTES: 30
+      JWT_ISSUER: ${JWT_ISSUER:-pentagon}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-pentagon-api}
+      ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-30}
     depends_on:
       db:
         condition: service_healthy
@@ -115,8 +116,8 @@ services:
       PENTAGON_WORKER_INSTANCE_ID: ${PENTAGON_WORKER_INSTANCE_ID:-pentagon-advisory-worker-01}
       PENTAGON_POLL_INTERVAL_SECONDS: 3
       PENTAGON_HEARTBEAT_INTERVAL_SECONDS: 20
-      PENTAGON_REQUEST_TIMEOUT_SECONDS: 120
-      PENTAGON_MAX_OUTPUT_TOKENS: 1024
+      PENTAGON_REQUEST_TIMEOUT_SECONDS: ${PENTAGON_REQUEST_TIMEOUT_SECONDS:-120}
+      PENTAGON_MAX_OUTPUT_TOKENS: ${PENTAGON_MAX_OUTPUT_TOKENS:-1024}
     depends_on:
       api:
         condition: service_healthy

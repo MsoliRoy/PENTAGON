@@ -18,7 +18,7 @@ The current feature branch implements and CI-verifies the identity foundation, e
 
 **Execution boundary:** agent records remain advisory-only. Registering or activating an agent does not start a worker or grant tools. Approved runs can be processed by the optional Ollama advisory worker, which returns structured written analysis and usage telemetry only. It has no tool, shell, browser or external integration capabilities and does not execute side effects.
 
-Phase 5 adds the agent run control plane: idempotent run admission, approval-bound payload hashes, workspace-scoped worker credentials, lease ownership, heartbeats, retries, cancellation and run-event audit. Phase 6 adds an opt-in restricted advisory worker using the Ollama chat API, strict JSON outputs and a bounded result schema. The worker has no shell, tools, Docker socket or integration permissions; it is isolated on a dedicated internal network and only starts under the Compose worker profile. It does not perform external side effects. The system is not yet a production release: per-run disposable isolation, tool permission architecture, provider budgets, secrets management, full operational hardening, restore drills and independent security review remain outstanding.
+Phase 5 adds the agent run control plane: idempotent run admission, approval-bound payload hashes, workspace-scoped worker credentials, lease ownership, heartbeats, retries, cancellation and run-event audit. Phase 6 adds an opt-in restricted advisory worker using the Ollama chat API, strict JSON outputs and a bounded result schema. The worker has no shell, tools, Docker socket or integration permissions; it is isolated on a dedicated internal network and only starts under the Compose worker profile. It does not perform external side effects.
 
 ## Implemented modules
 
@@ -45,19 +45,26 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 - [Phase 4 policy and approvals](docs/engineering/PHASE_4_POLICY_AND_APPROVALS.md)
 - [Phase 5 agent run control plane](docs/engineering/PHASE_5_AGENT_RUN_CONTROL.md)
 - [Phase 6 advisory worker](docs/engineering/PHASE_6_ADVISORY_WORKER.md)
+- [Production configuration and deployment gate](docs/engineering/PRODUCTION_CONFIGURATION.md)
 - [Implementation audit](docs/engineering/IMPLEMENTATION_AUDIT.md)
 
 ## Development
 
-From the repository root, configure a local environment file and run:
+From the repository root, copy .env.example to .env, replace the local placeholders and run:
 
 ~~~bash
 docker compose up --build -d
 ~~~
 
-The command centre is served at http://127.0.0.1:3000. The FastAPI service is available locally at http://127.0.0.1:8000 for development. The advisory worker is not started by default. After creating a worker credential in Agent Workforce and configuring its token/provider in a protected environment, start it with `docker compose --profile worker up --build -d worker`.
+The command centre is served at http://127.0.0.1:3000. The FastAPI service is available locally at http://127.0.0.1:8000 for development. The advisory worker is not started by default. After creating a worker credential in Agent Workforce and configuring its token/provider in a protected environment, start it with docker compose --profile worker up --build -d worker.
 
-## Security baseline
+## Production configuration
+
+Set ENVIRONMENT=production and supply separate unique values for PENTAGON_DB_PASSWORD, PENTAGON_APP_DB_PASSWORD and JWT_SECRET_KEY through the deployment secret source. Production startup rejects placeholders, loopback database endpoints, a non-pentagon_app API database role, missing or shared migration credentials, and access-token lifetimes above 30 minutes. See Production Configuration.
+
+The API and web services bind to loopback. Put a TLS-terminating reverse proxy in front of the command centre and keep the database and API private. Do not expose PostgreSQL or the FastAPI port directly to the internet.
+
+## Security and release status
 
 - Organisation and workspace authority is verified server-side from authenticated identity and active memberships.
 - Client-provided scope identifiers are requests only, never proof of authority.
@@ -67,6 +74,8 @@ The command centre is served at http://127.0.0.1:3000. The FastAPI service is av
 - Audit records and approval decisions are append-only for the runtime application role.
 - Model output, action payloads and agent tool arguments are untrusted input.
 - Approval is not a command to execute: the worker revalidates authority for each run transition and returns advisory output only; no side-effecting tools are enabled.
+
+**Not production-ready.** Remaining gates include refresh-token rotation, revocation, MFA and account recovery; rate limiting; disposable per-run isolation and egress controls; enforced provider/token/cost budgets; a managed secrets and TLS lifecycle; monitoring and alerting; encrypted backups and tested recovery; and independent security review/penetration testing.
 
 ## License
 

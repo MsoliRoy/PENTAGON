@@ -1,0 +1,52 @@
+# Production Configuration and Deployment Gate
+
+## Fail-closed configuration
+
+The base Compose file remains convenient for local development, but ENVIRONMENT is now configurable. Setting ENVIRONMENT=production activates startup validation in both the API and migration process.
+
+Production refuses to start when any of the following is true:
+
+- The JWT signing secret is a placeholder, shorter than 32 characters, or marked as a local default.
+- The API database URL does not use PostgreSQL, the pentagon_app role, a unique non-placeholder password, or a non-loopback host.
+- Migrations do not use MIGRATION_DATABASE_URL with the distinct pentagon_migrator role and a separate unique password.
+- The access token lifetime exceeds 30 minutes.
+
+The application runtime and migration credentials must remain separate. Never reuse the migration credential in the API container.
+
+## Host secret preparation
+
+Use an approved secret manager or protected deployment environment to provide the following values to Compose. Do not commit a real .env file.
+
+- ENVIRONMENT=production
+- PENTAGON_DB_PASSWORD: unique migration-role password, at least 32 characters.
+- PENTAGON_APP_DB_PASSWORD: a different unique runtime-role password, at least 32 characters.
+- JWT_SECRET_KEY: independent random signing secret, at least 32 characters.
+- JWT_ISSUER=pentagon
+- JWT_AUDIENCE=pentagon-api
+- ACCESS_TOKEN_MINUTES=20
+
+For a single-host deployment using a protected local env file, restrict it to the deployment account with chmod 600. Generate independent random values using an operating-system cryptographic random generator. Use URL-safe hexadecimal values for database passwords to avoid connection-string escaping ambiguity.
+
+## Start and verify
+
+From the repository root, after setting the environment values:
+
+~~~bash
+docker compose config --quiet
+docker compose up --build -d
+docker compose ps
+curl --fail http://127.0.0.1:8000/health/ready
+curl --fail http://127.0.0.1:3000/api/health
+~~~
+
+The API and web services bind to loopback. Put a TLS-terminating reverse proxy in front of the command centre and keep the API private to the host/application network. Do not expose PostgreSQL or the FastAPI port directly to the public internet.
+
+The database volume must be included in an encrypted, off-host backup regime. This application repository does not provision a cloud secret manager, TLS certificate lifecycle, backup target or monitoring account; those are deployment dependencies and must be configured before real client data is loaded.
+
+## Advisory worker
+
+The worker remains opt-in and has no external side-effect tools. Only enable the worker profile after creating a workspace-scoped worker credential, placing it in a protected secret source, and verifying that the configured Ollama endpoint is private and reachable from the worker container.
+
+## Release disposition
+
+This change closes the unsafe development-environment override and adds production configuration validation. It does not by itself close session rotation/MFA, rate limiting, ephemeral per-run isolation, egress allowlisting, budget enforcement, backup recovery testing, monitoring, penetration testing or independent production acceptance. PENTAGON remains **not production-ready**.

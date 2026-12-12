@@ -1,5 +1,61 @@
+from urllib.parse import unquote, urlsplit
+
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+_PLACEHOLDER_MARKERS = (
+    "change-me",
+    "replace-with",
+    "local-only",
+    "password",
+    "secret",
+    "example",
+)
+
+
+def _database_parts(database_url: str) -> tuple[str, str, str]:
+    try:
+        parsed = urlsplit(database_url)
+        username = unquote(parsed.username or "")
+        password = unquote(parsed.password or "")
+        hostname = parsed.hostname or ""
+    except ValueError:
+        return "", "", ""
+    return username, password, hostname
+
+
+def _is_production_secret(value: str) -> bool:
+    lowered = value.lower()
+    return len(value) >= 32 and not any(
+        marker in lowered for marker in _PLACEHOLDER_MARKERS
+    )
+
+
+def validate_migration_database_credentials(
+    migration_database_url: str | None,
+    runtime_database_url: str,
+    environment: str,
+) -> None:
+    if environment.lower() != "production":
+        return
+    if not migration_database_url:
+        raise ValueError("Production migrations require MIGRATION_DATABASE_URL.")
+
+    migration_user, migration_password, migration_host = _database_parts(
+        migration_database_url
+    )
+    runtime_user, runtime_password, _ = _database_parts(runtime_database_url)
+    if not migration_database_url.startswith(("postgresql://", "postgresql+asyncpg://")):
+        raise ValueError("Production MIGRATION_DATABASE_URL must use PostgreSQL.")
+    if migration_user != "pentagon_migrator":
+        raise ValueError("Production migrations must use the pentagon_migrator database role.")
+    if not _is_production_secret(migration_password):
+        raise ValueError("Production migration database password must be unique and non-placeholder.")
+    if not migration_host or migration_host in {"localhost", "127.0.0.1", "::1"}:
+        raise ValueError("Production migration database must use a non-loopback host.")
+    if migration_password == runtime_password or runtime_user != "pentagon_app":
+        raise ValueError("Migration and runtime database credentials must be distinct least-privilege roles.")
 
 
 class Settings(BaseSettings):
@@ -25,13 +81,35 @@ class Settings(BaseSettings):
     access_token_minutes: int = 30
 
     @model_validator(mode="after")
-    def validate_production_secrets(self) -> "Settings":
+    def validate_runtime_configuration(self) -> "Settings":
         if self.environment.lower() == "production":
             secret = self.jwt_secret_key.get_secret_value()
-            if len(secret) < 32 or secret.startswith("local-only"):
-                raise ValueError("Production requires a unique JWT secret of at least 32 characters.")
+            if not _is_production_secret(secret):
+                raise ValueError(
+                    "Production requires a unique JWT secret of at least 32 characters."
+                )
+
+            username, password, hostname = _database_parts(self.database_url)
+            if not self.database_url.startswith(("postgresql://", "postgresql+asyncpg://")):
+                raise ValueError("Production DATABASE_URL must use PostgreSQL.")
+            if username != "pentagon_app":
+                raise ValueError("The API must connect with the pentagon_app runtime role.")
+            if not _is_production_secret(password):
+                raise ValueError(
+                    "Production runtime database password must be unique and non-placeholder."
+                )
+            if not hostname or hostname in {"localhost", "127.0.0.1", "::1"}:
+                raise ValueError("Production DATABASE_URL must use a non-loopback host.")
+            validate_migration_database_credentials(
+                self.migration_database_url,
+                self.database_url,
+                self.environment,
+            )
+
         if self.access_token_minutes < 5 or self.access_token_minutes > 120:
             raise ValueError("ACCESS_TOKEN_MINUTES must be between 5 and 120.")
+        if self.environment.lower() == "production" and self.access_token_minutes > 30:
+            raise ValueError("Production access tokens must expire within 30 minutes.")
         return self
 
 
