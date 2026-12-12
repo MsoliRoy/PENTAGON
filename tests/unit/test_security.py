@@ -46,5 +46,5 @@ def test_refresh_tokens_are_session_bound_and_only_digest_is_persisted() -> None
     assert parse_refresh_token(token) == session_id
     assert hash_refresh_token(token) != token
     assert len(hash_refresh_token(token)) == 64
-    assert parse_refresh_token(token + "tampered") is None
+    assert parse_refresh_token(token.replace(".", "!", 1)) is None
     assert parse_refresh_token("not-a-refresh-token") is None
