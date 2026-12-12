@@ -19,6 +19,10 @@ def _production_settings(**overrides: object) -> Settings:
             "unique-production-jwt-signing-secret-9f4b2d7a1c6e8f3a5b0d"
         ),
         "access_token_minutes": 20,
+        "webauthn_rp_id": "pentagon.example.com",
+        "webauthn_rp_name": "PENTAGON",
+        "webauthn_origin": "https://pentagon.example.com",
+        "require_mfa_for_sensitive_actions": True,
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)
@@ -46,6 +50,9 @@ def test_production_configuration_accepts_separate_strong_credentials() -> None:
             "postgresql+asyncpg://pentagon_app:strong-password-1234567890123456789012345678@localhost:5432/pentagon",
         ),
         ("access_token_minutes", 60),
+        ("webauthn_origin", "http://pentagon.example.com"),
+        ("webauthn_origin", "https://unrelated.example.net"),
+        ("require_mfa_for_sensitive_actions", False),
     ],
 )
 def test_production_configuration_rejects_unsafe_values(field: str, value: object) -> None:
