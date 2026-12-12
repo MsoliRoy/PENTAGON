@@ -33,7 +33,6 @@ from pentagon.runtime.schemas import (
     WorkerHeartbeatResponse,
     WorkerLeaseRequest,
     WorkerPrincipal,
-    ModelUsageEventRead,
 )
 from pentagon.runtime.service import (
     approval_payload_for_run,
