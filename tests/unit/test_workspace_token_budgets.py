@@ -1,10 +1,15 @@
-from uuid import uuid4
-
 import pytest
+from uuid import uuid4
 from sqlalchemy import select
 
 from pentagon.identity.models import Organisation, Workspace
-from pentagon.runtime.budget_service import TokenBudgetExceeded, get_workspace_budget, reserve_run_tokens, settle_run_tokens, update_workspace_budget
+from pentagon.runtime.budget_service import (
+    TokenBudgetExceeded,
+    get_workspace_budget,
+    reserve_run_tokens,
+    settle_run_tokens,
+    update_workspace_budget,
+)
 from pentagon.runtime.models import RunTokenReservation
 
 

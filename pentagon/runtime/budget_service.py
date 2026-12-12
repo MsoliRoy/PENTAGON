@@ -11,7 +11,11 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pentagon.core.config import settings
-from pentagon.runtime.models import RunTokenReservation, WorkspaceTokenBudget, WorkspaceTokenBudgetPeriod
+from pentagon.runtime.models import (
+    RunTokenReservation,
+    WorkspaceTokenBudget,
+    WorkspaceTokenBudgetPeriod,
+)
 
 PROMPT_OVERHEAD_TOKEN_UNITS = 2048
 DEFAULT_MAX_ATTEMPTS = 3
