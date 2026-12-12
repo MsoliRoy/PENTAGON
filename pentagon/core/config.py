@@ -8,7 +8,7 @@ _PLACEHOLDER_MARKERS = (
     "replace-with",
     "local-only",
     "password",
-        "example",
+    "example",
 )
 
 
@@ -78,6 +78,10 @@ class Settings(BaseSettings):
     jwt_audience: str = "pentagon-api"
     access_token_minutes: int = 30
     refresh_token_days: int = 30
+    webauthn_rp_id: str = "localhost"
+    webauthn_rp_name: str = "PENTAGON"
+    webauthn_origin: str = "http://localhost:3000"
+    require_mfa_for_sensitive_actions: bool = False
 
     @model_validator(mode="after")
     def validate_runtime_configuration(self) -> "Settings":
@@ -104,6 +108,21 @@ class Settings(BaseSettings):
                 self.database_url,
                 self.environment,
             )
+            origin = urllib.parse.urlsplit(self.webauthn_origin)
+            origin_host = origin.hostname or ""
+            rp_id = self.webauthn_rp_id.lower().strip(".")
+            if (
+                origin.scheme != "https"
+                or not origin_host
+                or not (origin_host == rp_id or origin_host.endswith("." + rp_id))
+            ):
+                raise ValueError(
+                    "Production WebAuthn requires an HTTPS origin bound to the configured RP ID."
+                )
+            if not self.require_mfa_for_sensitive_actions:
+                raise ValueError(
+                    "Production must require recent MFA for sensitive governance actions."
+                )
 
         if self.access_token_minutes < 5 or self.access_token_minutes > 120:
             raise ValueError("ACCESS_TOKEN_MINUTES must be between 5 and 120.")
