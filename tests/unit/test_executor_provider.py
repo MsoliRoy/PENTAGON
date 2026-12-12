@@ -78,10 +78,10 @@ async def test_ollama_provider_marks_rate_limit_as_retryable() -> None:
 @pytest.mark.asyncio
 async def test_ollama_provider_bounds_utf8_and_escaped_output_size() -> None:
     oversized = {
-        "summary": "\\x01" * 4000,
-        "findings": ["\\x02" * 1000 for _ in range(20)],
-        "recommendations": ["\\x03" * 1000 for _ in range(20)],
-        "limitations": "\\x04" * 2000,
+        "summary": "東京\\\\\"" * 800,
+        "findings": ["研究\\\\分析" * 125 for _ in range(20)],
+        "recommendations": ["審査\\\\判断" * 125 for _ in range(20)],
+        "limitations": "候補\\\\確認" * 125,
     }
 
     async def handler(_: httpx.Request) -> httpx.Response:
