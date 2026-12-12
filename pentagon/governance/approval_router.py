@@ -275,6 +275,47 @@ async def create_approval_request(
     return _to_approval_read(request, [])
 
 
+@router.post("/approvals/{approval_id}/cancel", response_model=ApprovalRequestRead)
+async def cancel_approval_request(
+    approval_id: UUID,
+    context: RequestContext = Depends(require_permission("approval.cancel")),
+    session: AsyncSession = Depends(get_session),
+) -> ApprovalRequestRead:
+    request = await session.scalar(select(ApprovalRequest).where(
+        ApprovalRequest.id == approval_id,
+        ApprovalRequest.organisation_id == context.organisation_id,
+        ApprovalRequest.workspace_id == context.workspace_id,
+    ).with_for_update())
+    if request is None:
+        raise HTTPException(status_code=404, detail="Approval request not found.")
+    if request.status != "pending":
+        raise HTTPException(status_code=409, detail=f"Approval request is already {request.status}.")
+    roles = {context.organisation_role, context.workspace_role}
+    if request.requested_by != context.user_id and not roles.intersection({"owner", "admin"}):
+        raise HTTPException(
+            status_code=403,
+            detail="Only the requester or a workspace owner/admin can cancel this request.",
+        )
+    request.status = "cancelled"
+    request.resolved_at = datetime.now(UTC)
+    await record_event(
+        session, context, event_type="approval.cancelled",
+        resource_type="approval_request", resource_id=request.id,
+    )
+    await session.flush()
+    await session.refresh(request)
+    decisions = list((await session.scalars(
+        select(ApprovalDecision).where(
+            ApprovalDecision.approval_request_id == request.id,
+            ApprovalDecision.organisation_id == context.organisation_id,
+            ApprovalDecision.workspace_id == context.workspace_id,
+        ).order_by(ApprovalDecision.created_at)
+    )).all())
+    response = _to_approval_read(request, decisions)
+    await session.commit()
+    return response
+
+
 @router.post("/approvals/{approval_id}/decisions", response_model=ApprovalRequestRead)
 async def decide_approval_request(
     approval_id: UUID,
@@ -297,7 +338,19 @@ async def decide_approval_request(
         PolicyRule.workspace_id == context.workspace_id,
     ))
     if rule is None or not rule.enabled or rule.effect != "require_approval":
-        raise HTTPException(status_code=409, detail="The governing policy is no longer active for approvals.")
+        request.status = "cancelled"
+        request.resolved_at = datetime.now(UTC)
+        await record_event(
+            session, context, event_type="approval.invalidated",
+            resource_type="approval_request", resource_id=request.id,
+            metadata={"reason": "governing_policy_inactive"},
+        )
+        await session.flush()
+        await session.commit()
+        raise HTTPException(
+            status_code=409,
+            detail="The governing policy is no longer active; this request was cancelled.",
+        )
     now = datetime.now(UTC)
     if request.expires_at <= now:
         request.status = "expired"
@@ -311,7 +364,18 @@ async def decide_approval_request(
         await session.commit()
         raise HTTPException(status_code=409, detail="Approval request has expired.")
     if _payload_digest(request.action_payload) != request.payload_hash:
-        raise HTTPException(status_code=409, detail="Approval payload integrity check failed.")
+        request.status = "cancelled"
+        request.resolved_at = now
+        await record_event(
+            session, context, event_type="approval.integrity_failed",
+            resource_type="approval_request", resource_id=request.id,
+        )
+        await session.flush()
+        await session.commit()
+        raise HTTPException(
+            status_code=409,
+            detail="Approval payload integrity check failed; this request was cancelled.",
+        )
     if request.requested_by == context.user_id and not request.allow_requester_approval_snapshot:
         raise HTTPException(status_code=403, detail="The requester cannot approve their own request.")
     roles = {context.organisation_role, context.workspace_role}

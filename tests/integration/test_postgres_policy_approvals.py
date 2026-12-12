@@ -71,6 +71,18 @@ async def test_workspace_policy_and_approval_workflow() -> None:
             no_policy = await client.post("/api/v1/approvals", headers=requester_headers, json=approval_data)
             assert no_policy.status_code == 403
 
+            invalid_high_rule = await client.post(
+                "/api/v1/policy/rules",
+                headers=requester_headers,
+                json={
+                    "action_key": "external.payment.release",
+                    "risk_level": "critical",
+                    "required_approvals": 1,
+                    "approver_roles": ["owner", "admin"],
+                },
+            )
+            assert invalid_high_rule.status_code == 422
+
             rule = await client.post("/api/v1/policy/rules", headers=requester_headers, json={
                 "action_key": "external.message.send",
                 "effect": "require_approval",
@@ -87,6 +99,13 @@ async def test_workspace_policy_and_approval_workflow() -> None:
             approval = submitted.json()
             assert approval["status"] == "pending"
             assert len(approval["payload_hash"]) == 64
+
+            changed_rule = await client.patch(
+                f"/api/v1/policy/rules/{rule.json()['id']}",
+                headers=requester_headers,
+                json={"approver_roles": ["owner"]},
+            )
+            assert changed_rule.status_code == 200
 
             self_decision = await client.post(
                 f"/api/v1/approvals/{approval['id']}/decisions",
@@ -106,6 +125,50 @@ async def test_workspace_policy_and_approval_workflow() -> None:
             audit = await client.get("/api/v1/audit/events", params={"resource_type": "approval_request"}, headers=requester_headers)
             assert audit.status_code == 200
             assert {event["event_type"] for event in audit.json()} >= {"approval.requested", "approval.approved"}
+
+            deny_rule = await client.post(
+                "/api/v1/policy/rules",
+                headers=requester_headers,
+                json={
+                    "action_key": "external.file.delete",
+                    "effect": "deny",
+                    "risk_level": "critical",
+                    "required_approvals": 2,
+                    "approver_roles": ["owner", "admin"],
+                },
+            )
+            assert deny_rule.status_code == 201
+            denied_request = await client.post(
+                "/api/v1/approvals",
+                headers=requester_headers,
+                json={
+                    "action_key": "external.file.delete",
+                    "resource_type": "file",
+                    "title": "Delete a protected file",
+                    "reason": "This action should be blocked by the explicit policy.",
+                    "payload": {"file_ref": "protected-002"},
+                },
+            )
+            assert denied_request.status_code == 403
+
+            cancellation = await client.post(
+                "/api/v1/approvals",
+                headers=requester_headers,
+                json={
+                    "action_key": "external.message.send",
+                    "resource_type": "message",
+                    "title": "Cancel a communication request",
+                    "reason": "The request is no longer needed by the business.",
+                    "payload": {"recipient_ref": "client-002"},
+                },
+            )
+            assert cancellation.status_code == 201
+            cancelled = await client.post(
+                f"/api/v1/approvals/{cancellation.json()['id']}/cancel",
+                headers=requester_headers,
+            )
+            assert cancelled.status_code == 200
+            assert cancelled.json()["status"] == "cancelled"
     finally:
         async with admin_engine.begin() as connection:
             await connection.execute(text("DELETE FROM approval_decisions WHERE workspace_id = :workspace_id"), {"workspace_id": workspace_id})
