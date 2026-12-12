@@ -16,9 +16,9 @@ PENTAGON is the central intelligence, orchestration and execution-control platfo
 
 The current feature branch implements and CI-verifies the identity foundation, executive command-centre shell, workspace-scoped objectives/tasks, advisory agent registry, audit stream, fail-closed workspace policy rules and multi-person approval records. The Objectives, Agent Workforce, Approvals and Activity modules are connected through same-origin server-side API routes. Workspace tokens remain in HTTP-only cookies and are forwarded by the server.
 
-**Execution boundary:** agent records remain advisory-only. Registering or activating an agent does not start a worker or grant tools. Approved runs can be processed by the optional Ollama advisory worker, which returns structured written analysis and usage telemetry only. It has no tool, shell, browser or external integration capabilities and does not execute side effects.
+**Execution boundary:** agent records remain advisory-only. Registering or activating an agent does not start a worker or grant tools. Approved runs can be processed by the optional Ollama advisory worker, which returns structured written analysis and usage telemetry only. Each model operation now runs in a disposable, resource-limited child process that receives neither the worker credential nor the control-plane API URL. The worker has no shell, browser, integration tools or external side-effect capabilities.
 
-Phase 5 adds the agent run control plane: idempotent run admission, approval-bound payload hashes, workspace-scoped worker credentials, lease ownership, heartbeats, retries, cancellation and run-event audit. Phase 6 adds an opt-in restricted advisory worker using the Ollama chat API, strict JSON outputs and a bounded result schema. The worker has no shell, tools, Docker socket or integration permissions; it is isolated on a dedicated internal network and only starts under the Compose worker profile. It does not perform external side effects.
+Phase 5 adds the agent run control plane: idempotent run admission, approval-bound payload hashes, workspace-scoped worker credentials, lease ownership, heartbeats, retries, cancellation and run-event audit. Phase 6 adds the opt-in restricted advisory worker using the Ollama chat API, strict JSON outputs and a bounded result schema. Phase 7 moves each approved model operation into a short-lived process with a sanitized environment, Linux resource limits and process-group cleanup. The worker has no Docker socket or database-network attachment and only starts under the Compose worker profile.
 
 ## Implemented modules
 
@@ -32,7 +32,7 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 | Policies | Explicit workspace rules; missing/disabled rules deny requests |
 | Approvals | Payload-digest-bound requests, role-authorised decisions, self-approval protection, expiry and 1–3 distinct approvers |
 | Agent run control plane | Idempotent run admission, approval-gated queueing, scoped worker credentials, lease protocol, retry budget, deadlines and cancellation |
-| Advisory execution | Opt-in worker container, Ollama provider adapter, strict structured output, heartbeat and cancellation handling; no tools or external side effects |
+| Advisory execution | Opt-in worker container; each run uses a short-lived resource-limited child process, strict structured output and heartbeat/cancellation handling; no tools or external side effects |
 | Runtime operations UI | Specialist task assignment, run requests, run-event monitoring, cancellation and owner-only worker credential lifecycle |
 | Usage telemetry | Append-only per-run provider/model/token/latency records; worker-reported data, not a cost or billing ledger |
 
@@ -45,6 +45,7 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 - [Phase 4 policy and approvals](docs/engineering/PHASE_4_POLICY_AND_APPROVALS.md)
 - [Phase 5 agent run control plane](docs/engineering/PHASE_5_AGENT_RUN_CONTROL.md)
 - [Phase 6 advisory worker](docs/engineering/PHASE_6_ADVISORY_WORKER.md)
+- [Phase 7 disposable per-run process isolation](docs/engineering/PHASE_7_DISPOSABLE_RUN_ISOLATION.md)
 - [Production configuration and deployment gate](docs/engineering/PRODUCTION_CONFIGURATION.md)
 - [Phase 8 refresh-token lifecycle](docs/engineering/PHASE_8_REFRESH_TOKENS.md)
 - [Implementation audit](docs/engineering/IMPLEMENTATION_AUDIT.md)
@@ -76,7 +77,7 @@ The API and web services bind to loopback. Put a TLS-terminating reverse proxy i
 - Model output, action payloads and agent tool arguments are untrusted input.
 - Approval is not a command to execute: the worker revalidates authority for each run transition and returns advisory output only; no side-effecting tools are enabled.
 
-**Not production-ready.** Per-session revocation and refresh-token rotation with reuse-triggered session revocation are implemented. Remaining gates include MFA and account recovery; rate limiting; disposable per-run isolation and egress controls; enforced provider/token/cost budgets; a managed secrets and TLS lifecycle; monitoring and alerting; encrypted backups and tested recovery; and independent security review/penetration testing.
+**Not production-ready.** Per-session revocation and refresh-token rotation with reuse-triggered session revocation are implemented. Remaining gates include MFA and account recovery; rate limiting; OCI/VM-grade isolation for future arbitrary code or tool workloads; destination-level egress allowlisting; enforced provider/token/cost budgets; a managed secrets and TLS lifecycle; monitoring and alerting; encrypted backups and tested recovery; and independent security review/penetration testing.
 
 ## License
 
