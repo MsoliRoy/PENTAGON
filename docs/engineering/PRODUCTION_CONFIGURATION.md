@@ -55,6 +55,12 @@ The worker remains opt-in and has no external side-effect tools. Each approved m
 
 Only enable the worker profile after creating a workspace-scoped worker credential, placing it in a protected secret source, and verifying that the configured Ollama endpoint is private and reachable from the worker container. The current deployment still requires enforceable destination-level egress controls before any broader tool or code execution is introduced.
 
+## Passkeys and sensitive-action step-up
+
+The identity API exposes server-verified passkey registration and authentication. The browser-facing Settings manager performs the ceremonies through a same-origin server-side proxy. Registration requires recent password reauthentication; challenges are user/session-bound, short-lived and one-use. Successful passkey verification records a five-minute MFA step-up on the active server-side session.
+
+In production, set WEBAUTHN_RP_ID to the deployed relying-party domain, WEBAUTHN_ORIGIN to the exact HTTPS command-centre origin under that RP ID, and REQUIRE_MFA_FOR_SENSITIVE_ACTIONS=true. Production startup rejects an insecure/mismatched origin and refuses to start with sensitive-action MFA enforcement disabled. Keep account recovery and lost-all-passkey recovery in the deployment acceptance plan.
+
 ## Release disposition
 
 This change closes the unsafe development-environment override and adds production configuration validation. Per-run process containment is now implemented for the fixed advisory operation. Production is still blocked on OCI/VM-grade isolation for future untrusted code/tool workloads, destination-level egress allowlisting, account recovery, recovery codes, session/device management, login/API rate limiting, enforceable budgets, backup recovery testing, monitoring, live browser/device WebAuthn acceptance, penetration testing and independent production acceptance. PENTAGON remains **not production-ready**.
