@@ -103,11 +103,13 @@ class OllamaProvider:
         base_url: str,
         model_name: str,
         timeout_seconds: int = 120,
+        max_output_tokens: int = 1024,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.model_name = model_name
         self.timeout_seconds = timeout_seconds
+        self.max_output_tokens = max_output_tokens
         self.transport = transport
 
     async def generate(self, input_payload: dict[str, object]) -> dict[str, object]:
@@ -127,7 +129,7 @@ class OllamaProvider:
             "model": self.model_name,
             "stream": False,
             "format": "json",
-            "options": {"temperature": 0.1},
+            "options": {"temperature": 0.1, "num_predict": self.max_output_tokens},
             "messages": [
                 {"role": "system", "content": self._SYSTEM_PROMPT},
                 {
