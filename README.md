@@ -18,7 +18,7 @@ The current feature branch implements and CI-verifies the identity foundation, e
 
 **Execution boundary:** agent records are advisory-only. Registering or activating an agent does not start a worker or grant tools. Approval records do not execute actions. A separately designed and tested runtime must enforce capability allowlists, exact approval payloads, expiry, resource isolation and budget limits before any side effect.
 
-Phase 5 adds the agent run control plane: idempotent run admission, approval-bound payload hashes, workspace-scoped worker credentials, lease ownership, heartbeats, retries, cancellation and run-event audit. It still does not provide a deployed worker process, model/provider invocation or tool execution. The system is not yet a production release. Sandbox execution, model/provider gateway, integration execution, session lifecycle enhancements, deployment controls, backups/restore drills, monitoring and independent security review remain outstanding.
+Phase 5 adds the agent run control plane: idempotent run admission, approval-bound payload hashes, workspace-scoped worker credentials, lease ownership, heartbeats, retries, cancellation and run-event audit. Phase 6 adds an opt-in restricted advisory worker using the Ollama chat API, strict JSON outputs and a bounded result schema. The worker has no shell, tools, Docker socket or integration permissions; it is isolated on a dedicated internal network and only starts under the Compose worker profile. It does not perform external side effects. The system is not yet a production release: per-run disposable isolation, tool permission architecture, provider budgets, secrets management, full operational hardening, restore drills and independent security review remain outstanding.
 
 ## Implemented modules
 
@@ -31,7 +31,8 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 | Governance | Append-only audit events and scoped audit query |
 | Policies | Explicit workspace rules; missing/disabled rules deny requests |
 | Approvals | Payload-digest-bound requests, role-authorised decisions, self-approval protection, expiry and 1–3 distinct approvers |
-| Agent run control plane | Idempotent run admission, approval-gated queueing, scoped worker credentials, lease protocol, retry budget, deadlines and cancellation; no real worker executor enabled |
+| Agent run control plane | Idempotent run admission, approval-gated queueing, scoped worker credentials, lease protocol, retry budget, deadlines and cancellation |
+| Advisory execution | Opt-in worker container, Ollama provider adapter, strict structured output, heartbeat and cancellation handling; no tools or external side effects |
 | Runtime operations UI | Specialist task assignment, run requests, run-event monitoring, cancellation and owner-only worker credential lifecycle |
 
 ## Documentation
@@ -42,6 +43,7 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 - [Phase 3 work and agent registry](docs/engineering/PHASE_3_WORK_AND_AGENTS.md)
 - [Phase 4 policy and approvals](docs/engineering/PHASE_4_POLICY_AND_APPROVALS.md)
 - [Phase 5 agent run control plane](docs/engineering/PHASE_5_AGENT_RUN_CONTROL.md)
+- [Phase 6 advisory worker](docs/engineering/PHASE_6_ADVISORY_WORKER.md)
 - [Implementation audit](docs/engineering/IMPLEMENTATION_AUDIT.md)
 
 ## Development

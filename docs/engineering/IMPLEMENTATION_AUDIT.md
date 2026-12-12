@@ -65,11 +65,20 @@ The repository was empty when the implementation began: no application source, m
 - Worker input/output payloads reject credential-like keys; worker failure messages are redacted before persistence.
 - No worker process, LLM/provider invocation, shell, tool or external integration execution is deployed.
 
+### Advisory executor
+
+- Optional worker service under the Compose worker profile.
+- Separate internal worker network; no database network attachment, Docker socket, shell tool API or external integration routes.
+- Non-root container process, read-only root filesystem, no-new-privileges, all Linux capabilities dropped, bounded PIDs, memory and CPU.
+- Ollama /api/chat adapter with JSON mode and no tool definitions; strict output schema and credential-text redaction.
+- Worker renews leases, observes cancellation and reports structured results to the control plane.
+- This is one long-lived service container, not a disposable per-run sandbox; model output is advisory and does not imply an external action occurred.
+
 ## 3. Verification
 
 The CI workflow uses PostgreSQL 17 and covers:
 
-- Alembic migration validation through the current Phase 4 schema.
+- Alembic migration validation through the current Phase 5 schema.
 - Ruff linting.
 - Unit and PostgreSQL-backed HTTP integration tests.
 - Frontend TypeScript type-check and production build.
@@ -90,18 +99,18 @@ The Phase 1–4 backend and approval workflow have passed the pipeline on the cu
 
 ## 5. Remaining release gates
 
-- Isolated worker executor: separate process/container per run, hardened filesystem/network policy, kill switch and enforceable resource limits. The current phase implements only the API control plane and lease protocol.
+- Per-run disposable execution isolation, stronger egress allowlisting and enforceable provider/token/cost budgets. The initial advisory worker is a long-lived restricted container, not a per-run sandbox.
 - Tool permission architecture: per-agent/per-run allowlists, approval-gated grant changes and sandbox boundaries.
-- Model gateway: provider adapters, local inference integration, budgets, fallback and usage/latency accounting.
+- Expanded model gateway: multiple provider adapters, cloud/local routing, budgets, fallback and usage/latency accounting.
 - Session lifecycle: refresh-token rotation, revocation, MFA, account recovery and privileged step-up.
 - Operational readiness: secret manager, TLS, rate limiting, monitoring, alerting, backups, restore drills, incident response and deployment controls.
 - Independent security review, threat modelling, penetration testing and production acceptance.
 
 ## 6. Next implementation sequence
 
-1. Close Phase 5 CI and integration-test defects, then complete the sandboxed worker executor.
-2. Implement the model/provider gateway and usage/budget governance.
-3. Add controlled integrations and secret handoff behind tool policies.
+1. Validate Phase 6 worker integration and deploy the local Ollama endpoint safely.
+2. Add per-run disposable isolation, provider budgets and model usage accounting.
+3. Add scoped tool integrations and secret handoff behind new approval policies.
 4. Complete enterprise session, deployment, monitoring and operational hardening before production release.
 
 ## 7. Release disposition

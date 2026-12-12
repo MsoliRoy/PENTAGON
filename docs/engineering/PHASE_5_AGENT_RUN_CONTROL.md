@@ -83,6 +83,6 @@ Worker-token-authorised:
 
 ## Explicit non-goals and release gates
 
-There is no worker polling service, isolated process/container per run, model adapter, tool execution, network or shell capability, secret injection, queue broker, output review workflow or production deployment in this phase. A run that reaches `succeeded` is a control-plane result record only; it must not be represented as proof that a real agent performed work unless a separately deployed worker implementation exists.
+Phase 5 itself supplies no worker polling service or model adapter. Phase 6 adds a long-lived, opt-in worker container for advisory model output only. It is not a disposable container per run and does not provide tool execution, shell access, secret injection, queue broker, output review workflow or production deployment. A run that reaches `succeeded` is a control-plane result record only; it must not be represented as proof that a real agent performed work unless a separately deployed worker implementation exists.
 
 Before real execution is enabled, implement a sandboxed worker image, provider/model gateway, per-tool allowlists, scoped secret handoff, resource and cost budgets, cancellation enforcement, outbound network policy, operational monitoring and independent security review.
