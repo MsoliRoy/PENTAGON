@@ -69,6 +69,8 @@ async def create_objective(
         resource_id=objective.id,
         metadata={"title": objective.title, "priority": objective.priority},
     )
+    await session.flush()
+    await session.refresh(objective)
     await session.commit()
     return objective
 
@@ -259,6 +261,8 @@ async def create_task(
         resource_id=task.id,
         metadata={"objective_id": str(objective.id), "title": task.title},
     )
+    await session.flush()
+    await session.refresh(task)
     await session.commit()
     return task
 
