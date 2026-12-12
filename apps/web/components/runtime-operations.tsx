@@ -179,7 +179,8 @@ export function RuntimeOperations() {
     try {
       const response = await fetch("/api/runtime/runs/" + runId + "/events", { cache: "no-store" });
       if (!response.ok) throw new Error(await errorMessage(response));
-      setEvents((current) => ({ ...current, [runId]: (await response.json()) as AgentRunEvent[] }));
+      const result = (await response.json()) as AgentRunEvent[];
+      setEvents((current) => ({ ...current, [runId]: result }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Run events could not be loaded.");
     } finally {
