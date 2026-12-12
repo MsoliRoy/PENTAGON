@@ -61,6 +61,8 @@ The repository was empty when the implementation began: no application source, m
 - Run admission creates a digest-bound approval request; only an approved request queues the run.
 - Owner-created worker credentials are workspace-scoped; only token hashes are stored.
 - Worker claim/lease/heartbeat/start/complete/fail/cancel routes are implemented with per-run authority revalidation, bounded attempts, deadlines and append-only run events.
+- Agent Workforce UI supports task assignment, run admission, run-event inspection, cancellation and owner-only one-time worker credential display/revocation.
+- Worker input/output payloads reject credential-like keys; worker failure messages are redacted before persistence.
 - No worker process, LLM/provider invocation, shell, tool or external integration execution is deployed.
 
 ## 3. Verification

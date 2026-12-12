@@ -17,6 +17,10 @@ A user with `agent.run.request` may request a run only when:
 
 The run starts in `awaiting_approval`. A linked approval request binds the run, task, agent, input digest and empty tool-grant snapshot. Approval creates a queueable run; rejection, expiry or cancellation closes it. A high-risk policy still requires its configured number of distinct approvers.
 
+## Command-centre operations
+
+The Agent Workforce module now includes task assignment to active advisory specialists, run-request submission, run-status monitoring, run-event history and cancellation. The control panel reads the active workspace context and permissions before exposing controls. Worker credential creation, listing and revocation are owner-only. A token is revealed once and is not stored in browser storage. The screen makes clear that no executor is deployed.
+
 ## Worker credentials
 
 - Credentials are created by a workspace owner and scoped to one organisation/workspace.
@@ -67,6 +71,7 @@ User-authorised:
 - `POST /api/v1/runtime/runs`
 - `GET /api/v1/runtime/runs`
 - `GET /api/v1/runtime/runs/{run_id}`
+- `GET /api/v1/runtime/runs/{run_id}/events`
 - `POST /api/v1/runtime/runs/{run_id}/cancel`
 
 Worker-token-authorised:

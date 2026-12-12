@@ -32,6 +32,7 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 | Policies | Explicit workspace rules; missing/disabled rules deny requests |
 | Approvals | Payload-digest-bound requests, role-authorised decisions, self-approval protection, expiry and 1–3 distinct approvers |
 | Agent run control plane | Idempotent run admission, approval-gated queueing, scoped worker credentials, lease protocol, retry budget, deadlines and cancellation; no real worker executor enabled |
+| Runtime operations UI | Specialist task assignment, run requests, run-event monitoring, cancellation and owner-only worker credential lifecycle |
 
 ## Documentation
 
