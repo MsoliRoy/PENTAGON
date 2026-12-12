@@ -18,7 +18,7 @@ The current feature branch implements and CI-verifies the identity foundation, e
 
 **Execution boundary:** agent records are advisory-only. Registering or activating an agent does not start a worker or grant tools. Approval records do not execute actions. A separately designed and tested runtime must enforce capability allowlists, exact approval payloads, expiry, resource isolation and budget limits before any side effect.
 
-The system is not yet a production release. Isolated worker execution, model/provider gateway, integration execution, session lifecycle enhancements, deployment controls, backups/restore drills, monitoring and independent security review remain outstanding.
+Phase 5 adds the agent run control plane: idempotent run admission, approval-bound payload hashes, workspace-scoped worker credentials, lease ownership, heartbeats, retries, cancellation and run-event audit. It still does not provide a deployed worker process, model/provider invocation or tool execution. The system is not yet a production release. Sandbox execution, model/provider gateway, integration execution, session lifecycle enhancements, deployment controls, backups/restore drills, monitoring and independent security review remain outstanding.
 
 ## Implemented modules
 
@@ -31,6 +31,7 @@ The system is not yet a production release. Isolated worker execution, model/pro
 | Governance | Append-only audit events and scoped audit query |
 | Policies | Explicit workspace rules; missing/disabled rules deny requests |
 | Approvals | Payload-digest-bound requests, role-authorised decisions, self-approval protection, expiry and 1–3 distinct approvers |
+| Agent run control plane | Idempotent run admission, approval-gated queueing, scoped worker credentials, lease protocol, retry budget, deadlines and cancellation; no real worker executor enabled |
 
 ## Documentation
 
@@ -39,6 +40,7 @@ The system is not yet a production release. Isolated worker execution, model/pro
 - [Phase 2 command centre guide](docs/engineering/PHASE_2_COMMAND_CENTRE.md)
 - [Phase 3 work and agent registry](docs/engineering/PHASE_3_WORK_AND_AGENTS.md)
 - [Phase 4 policy and approvals](docs/engineering/PHASE_4_POLICY_AND_APPROVALS.md)
+- [Phase 5 agent run control plane](docs/engineering/PHASE_5_AGENT_RUN_CONTROL.md)
 - [Implementation audit](docs/engineering/IMPLEMENTATION_AUDIT.md)
 
 ## Development

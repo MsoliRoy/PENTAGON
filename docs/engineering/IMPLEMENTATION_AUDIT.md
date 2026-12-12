@@ -55,6 +55,14 @@ The repository was empty when the implementation began: no application source, m
 - Approval decisions are insert-only for the runtime application role.
 - Approval is a governance record, not an execution command.
 
+### Agent run control plane
+
+- Run requests are idempotent and bound to an active assigned agent/task.
+- Run admission creates a digest-bound approval request; only an approved request queues the run.
+- Owner-created worker credentials are workspace-scoped; only token hashes are stored.
+- Worker claim/lease/heartbeat/start/complete/fail/cancel routes are implemented with per-run authority revalidation, bounded attempts, deadlines and append-only run events.
+- No worker process, LLM/provider invocation, shell, tool or external integration execution is deployed.
+
 ## 3. Verification
 
 The CI workflow uses PostgreSQL 17 and covers:
@@ -80,7 +88,7 @@ The Phase 1–4 backend and approval workflow have passed the pipeline on the cu
 
 ## 5. Remaining release gates
 
-- Isolated worker runtime: claims, leases, heartbeats, retries, idempotency, cancellation and bounded execution.
+- Isolated worker executor: separate process/container per run, hardened filesystem/network policy, kill switch and enforceable resource limits. The current phase implements only the API control plane and lease protocol.
 - Tool permission architecture: per-agent/per-run allowlists, approval-gated grant changes and sandbox boundaries.
 - Model gateway: provider adapters, local inference integration, budgets, fallback and usage/latency accounting.
 - Session lifecycle: refresh-token rotation, revocation, MFA, account recovery and privileged step-up.
@@ -89,10 +97,10 @@ The Phase 1–4 backend and approval workflow have passed the pipeline on the cu
 
 ## 6. Next implementation sequence
 
-1. Complete and verify the connected command-centre UI and permissions handling.
-2. Implement the policy-enforced worker runtime with isolated execution and no unrestricted shell/network access.
-3. Implement the model/provider gateway and usage/budget governance.
-4. Complete enterprise session, integration and operational hardening before production release.
+1. Close Phase 5 CI and integration-test defects, then complete the sandboxed worker executor.
+2. Implement the model/provider gateway and usage/budget governance.
+3. Add controlled integrations and secret handoff behind tool policies.
+4. Complete enterprise session, deployment, monitoring and operational hardening before production release.
 
 ## 7. Release disposition
 
