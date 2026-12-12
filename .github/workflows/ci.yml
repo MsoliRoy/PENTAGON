@@ -1,0 +1,61 @@
+name: PENTAGON CI
+
+on:
+  push:
+    branches: ["main", "feat/**"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: pentagon
+          POSTGRES_USER: pentagon_migrator
+          POSTGRES_PASSWORD: test-migrator-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pentagon_migrator -d pentagon"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      ENVIRONMENT: test
+      JWT_SECRET_KEY: test-secret-for-ci-only-minimum-32-characters
+      JWT_ISSUER: pentagon
+      JWT_AUDIENCE: pentagon-api
+      DATABASE_URL: postgresql+asyncpg://pentagon_migrator:test-migrator-password@localhost:5432/pentagon
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://pentagon_migrator:test-migrator-password@localhost:5432/pentagon
+      PENTAGON_TEST_APP_DATABASE_URL: postgresql+asyncpg://pentagon_app:test-app-password@localhost:5432/pentagon
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install ".[dev]"
+      - name: Create restricted application database role
+        run: |
+          psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE pentagon_app LOGIN PASSWORD 'test-app-password';
+          GRANT CONNECT ON DATABASE pentagon TO pentagon_app;
+          GRANT USAGE ON SCHEMA public TO pentagon_app;
+          ALTER DEFAULT PRIVILEGES FOR ROLE pentagon_migrator IN SCHEMA public
+            GRANT SELECT ON TABLES TO pentagon_app;
+          ALTER DEFAULT PRIVILEGES FOR ROLE pentagon_migrator IN SCHEMA public
+            GRANT USAGE, SELECT ON SEQUENCES TO pentagon_app;
+          SQL
+      - name: Validate migrations
+        run: alembic upgrade head
+      - name: Lint
+        run: ruff check .
+      - name: Test
+        run: pytest -q
