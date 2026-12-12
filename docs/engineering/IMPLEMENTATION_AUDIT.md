@@ -2,51 +2,75 @@
 
 **Date:** 12 December 2026  
 **Repository:** [MsoliRoy/PENTAGON](https://github.com/MsoliRoy/PENTAGON)  
-**Default branch:** `main`  
-**Implementation branch:** `feat/phase-1-foundation`
+**Default branch:** main  
+**Implementation branch:** feat/phase-1-foundation
 
-## Initial state discovered
+## 1. Initial state
 
-The GitHub repository was empty when inspected:
-- Repository metadata reported size `0`.
+The repository was empty when inspected:
+- Repository metadata reported size 0.
 - No branches were returned.
-- Fetching `README.md` returned GitHub's “This repository is empty” response.
-- No pre-existing application source, migrations, frontend, tests or CI configuration were available to inspect.
+- Fetching README.md returned GitHub's empty-repository response.
+- No pre-existing application source, migrations, frontend, tests or CI configuration were available.
 
-Therefore there was no legacy implementation to preserve or reconcile. The first commit on `main` establishes the project identity; Phase 1 work is isolated on `feat/phase-1-foundation`.
+There was therefore no existing implementation to preserve or reconcile. The project identity was committed on main; all implementation work is isolated on the feature branch.
 
-## Work started on this branch
+## 2. Implemented on the feature branch
 
+### Backend foundation
 - Python package and dependency manifest.
-- FastAPI application entry point.
-- PostgreSQL/SQLAlchemy async database foundation.
-- Identity, organisation, workspace and membership models.
-- Argon2 password hashing and signed access tokens.
-- Controlled first-owner provisioning command; no public self-registration.
-- Membership-based context resolution.
-- Role/permission catalogue.
-- Initial Alembic identity/scope migration.
-- PostgreSQL row-level security policies for organisation/workspace reads.
+- FastAPI application entry point and modular application composition.
+- PostgreSQL/SQLAlchemy asynchronous database foundation.
+- Alembic migration environment and two versioned migrations.
+- Docker Compose development stack and non-root API container.
 - Liveness and database readiness endpoints.
-- Unit and tenant-isolation tests.
-- GitHub Actions backend CI and PostgreSQL RLS test.
 
-## Not yet verified
+### Identity and scope
+- User, organisation, workspace, organisation-membership and workspace-membership models.
+- Argon2 password hashing and signed access tokens.
+- Controlled first-owner provisioning command; public self-registration is disabled.
+- Personal organisation / Executive Office and Roy AI Group / Group Headquarters provisioning.
+- Membership-based organisation and workspace discovery.
+- Immutable request context with server-side validation of requested organisation/workspace headers.
+- Role/permission catalogue with unknown roles denied by default.
+- PostgreSQL row-level security for user, organisation, workspace and membership reads.
+- Narrow SECURITY DEFINER authentication function for email-based login; direct user-table reads are limited by RLS for the runtime role.
+- Separate migration and runtime database credentials; runtime role has read-only table grants at this stage.
 
-The GitHub connector can write and read repository files but does not execute the repository's code. Consequently, no claim is made that the Docker image, migrations, tests or CI have passed. The first GitHub Actions run is the required runtime verification.
+### Quality and delivery
+- Unit tests for password handling, tokens and permissions.
+- Application-level tenant/workspace isolation test.
+- PostgreSQL RLS integration test using the restricted runtime role.
+- GitHub Actions workflow with PostgreSQL 17, migrations, Ruff and pytest.
+- Approved architecture baseline and Phase 1 local development guide.
 
-## Known Phase 1 gaps
+## 3. CI verification
 
-1. A minimal Next.js workspace selector has not yet been added.
-2. Session revocation, refresh-token rotation and MFA are not implemented.
-3. The RLS policy is intentionally read-only for the application role; organisation/workspace provisioning and membership changes remain privileged operational functions.
-4. PostgreSQL RLS and application-level scope tests must pass in CI before this slice is treated as accepted.
-5. Deployment secrets, backups, restoration and production hardening remain release gates.
+The GitHub Actions run associated with the security-hardening implementation completed successfully:
 
-## Next engineering sequence
+- PostgreSQL 17 service started successfully.
+- Runtime database role was created.
+- Alembic migrations 0001 and 0002 applied successfully.
+- Ruff reported: All checks passed.
+- Pytest reported: 10 passed.
 
-1. Run CI and fix all lint, migration, test and PostgreSQL RLS failures.
-2. Add API integration tests for login, organisation discovery and workspace selection.
-3. Add the minimal executive workspace selector.
-4. Add controlled administration workflows for invitations, role changes and workspace provisioning.
-5. Complete Phase 1 acceptance before objective orchestration is introduced.
+This verifies the current backend foundation against the automated CI environment. It does not constitute a production deployment, penetration test, backup/restore test or end-to-end frontend acceptance.
+
+## 4. Known Phase 1 gaps
+
+1. The Next.js executive command centre and workspace selector are not implemented.
+2. Refresh-token rotation, session revocation, MFA and account recovery are not implemented.
+3. Runtime write operations for invitations, organisation/workspace administration and membership changes are not exposed; provisioning remains a privileged operational command.
+4. The runtime database role is deliberately read-only. Write policies and service-specific write credentials must be designed before introducing objective, task or agent persistence.
+5. API integration tests for complete login-to-workspace-selection flow should be expanded beyond the current unit and scope tests.
+6. The Docker application image and full Compose lifecycle still require an independent end-to-end validation.
+7. Production secret management, TLS, rate limiting, backups, restore drills, incident response, deployment topology and security review remain release gates.
+
+## 5. Next engineering sequence
+
+1. Add API integration tests for authentication, organisation discovery and workspace selection.
+2. Complete session lifecycle security: refresh rotation, revocation, MFA and rate limiting.
+3. Add controlled administration workflows and narrowly scoped write policies.
+4. Build the Next.js executive workspace selector and command-centre shell.
+5. Complete Phase 1 acceptance before introducing objective/task orchestration.
+6. Implement objectives, task graphs and agent registry as the first vertical orchestration slice.
