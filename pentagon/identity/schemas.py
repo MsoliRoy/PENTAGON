@@ -8,10 +8,16 @@ class TokenRequest(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
 
 
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str = Field(min_length=60, max_length=512)
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     expires_in: int
+    refresh_token: str
+    refresh_expires_in: int
 
 
 class UserRead(BaseModel):

@@ -7,11 +7,15 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from pentagon.core.config import settings
 from pentagon.core.database import get_session
 from pentagon.core.request_context import RequestContext
 from pentagon.core.security import (
     create_access_token,
+    create_refresh_token,
     decode_access_token_claims,
+    hash_refresh_token,
+    parse_refresh_token,
     verify_password,
 )
 from pentagon.identity.dependencies import get_current_user, get_request_context
@@ -25,6 +29,7 @@ from pentagon.identity.models import (
 )
 from pentagon.identity.schemas import (
     OrganisationRead,
+    RefreshTokenRequest,
     RequestContextRead,
     TokenRequest,
     TokenResponse,
@@ -42,6 +47,16 @@ async def _set_auth_user_scope(session: AsyncSession, user_id: UUID) -> None:
             text("SELECT set_config('app.user_id', :user_id, true)"),
             {"user_id": str(user_id)},
         )
+
+
+def _token_response(user_id: UUID, session_id: UUID, refresh_token: str) -> TokenResponse:
+    access_token, access_expires_in = create_access_token(user_id, session_id)
+    return TokenResponse(
+        access_token=access_token,
+        expires_in=access_expires_in,
+        refresh_token=refresh_token,
+        refresh_expires_in=settings.refresh_token_days * 24 * 60 * 60,
+    )
 
 
 @router.post("/auth/token", response_model=TokenResponse)
@@ -86,12 +101,89 @@ async def issue_token(
         user_id = user.id
 
     session_id = uuid4()
-    token, expires_in = create_access_token(user_id, session_id)
-    expires_at = datetime.now(UTC) + timedelta(seconds=expires_in)
+    refresh_token = create_refresh_token(session_id)
+    expires_at = datetime.now(UTC) + timedelta(days=settings.refresh_token_days)
     await _set_auth_user_scope(session, user_id)
-    session.add(AuthSession(id=session_id, user_id=user_id, expires_at=expires_at))
+    session.add(
+        AuthSession(
+            id=session_id,
+            user_id=user_id,
+            expires_at=expires_at,
+            refresh_token_hash=hash_refresh_token(refresh_token),
+        )
+    )
     await session.commit()
-    return TokenResponse(access_token=token, expires_in=expires_in)
+    return _token_response(user_id, session_id, refresh_token)
+
+
+@router.post("/auth/refresh", response_model=TokenResponse)
+async def refresh_access_token(
+    payload: RefreshTokenRequest,
+    session: AsyncSession = Depends(get_session),
+) -> TokenResponse:
+    session_id = parse_refresh_token(payload.refresh_token)
+    if session_id is None:
+        raise HTTPException(status_code=401, detail="Invalid refresh token.")
+
+    now = datetime.now(UTC)
+    next_refresh_token = create_refresh_token(session_id)
+    if session.get_bind().dialect.name == "postgresql":
+        result = await session.execute(
+            text(
+                "SELECT status, session_user_id "
+                "FROM public.rotate_auth_session(:session_id, :old_hash, :new_hash, :now)"
+            ),
+            {
+                "session_id": session_id,
+                "old_hash": hash_refresh_token(payload.refresh_token),
+                "new_hash": hash_refresh_token(next_refresh_token),
+                "now": now,
+            },
+        )
+        row = result.mappings().one()
+        rotation_status = row["status"]
+        user_id = UUID(str(row["session_user_id"])) if row["session_user_id"] else None
+    else:
+        auth_session = await session.scalar(
+            select(AuthSession).where(AuthSession.id == session_id).with_for_update()
+        )
+        rotation_status = "invalid"
+        user_id = None
+        if auth_session is not None and auth_session.revoked_at is None:
+            if auth_session.expires_at <= now:
+                auth_session.revoked_at = now
+                auth_session.revoke_reason = "expired"
+                rotation_status = "expired"
+            elif auth_session.refresh_token_hash != hash_refresh_token(payload.refresh_token):
+                auth_session.revoked_at = now
+                auth_session.revoke_reason = "refresh_reuse"
+                auth_session.refresh_reuse_detected_at = now
+                rotation_status = "reused"
+            elif auth_session.refresh_token_hash is None:
+                rotation_status = "invalid"
+            else:
+                auth_session.refresh_token_hash = hash_refresh_token(next_refresh_token)
+                rotation_status = "rotated"
+                user_id = auth_session.user_id
+
+    if rotation_status != "rotated" or user_id is None:
+        await session.commit()
+        raise HTTPException(status_code=401, detail="Refresh token is expired, revoked or reused.")
+
+    await _set_auth_user_scope(session, user_id)
+    user = await session.get(User, user_id)
+    if user is None or not user.is_active:
+        auth_session = await session.scalar(
+            select(AuthSession).where(AuthSession.id == session_id)
+        )
+        if auth_session is not None:
+            auth_session.revoked_at = now
+            auth_session.revoke_reason = "inactive_user"
+        await session.commit()
+        raise HTTPException(status_code=401, detail="Account is inactive.")
+
+    await session.commit()
+    return _token_response(user_id, session_id, next_refresh_token)
 
 
 @router.post("/auth/logout")

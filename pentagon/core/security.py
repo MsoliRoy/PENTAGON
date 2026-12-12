@@ -1,3 +1,5 @@
+import hashlib
+import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -21,6 +23,28 @@ def verify_password(password: str, password_hash: str) -> bool:
         return _password_hasher.verify(password_hash, password)
     except (VerifyMismatchError, InvalidHashError):
         return False
+
+
+def create_refresh_token(session_id: UUID) -> str:
+    return f"ptr_{session_id.hex}.{secrets.token_urlsafe(48)}"
+
+
+def parse_refresh_token(token: str) -> UUID | None:
+    if not token.startswith("ptr_") or "." not in token:
+        return None
+    session_part, secret_part = token[4:].split(".", 1)
+    if len(secret_part) < 40 or not all(
+        character.isalnum() or character in "_-" for character in secret_part
+    ):
+        return None
+    try:
+        return UUID(hex=session_part)
+    except ValueError:
+        return None
+
+
+def hash_refresh_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def create_access_token(

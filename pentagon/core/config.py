@@ -77,6 +77,7 @@ class Settings(BaseSettings):
     jwt_issuer: str = "pentagon"
     jwt_audience: str = "pentagon-api"
     access_token_minutes: int = 30
+    refresh_token_days: int = 30
 
     @model_validator(mode="after")
     def validate_runtime_configuration(self) -> "Settings":
@@ -108,6 +109,8 @@ class Settings(BaseSettings):
             raise ValueError("ACCESS_TOKEN_MINUTES must be between 5 and 120.")
         if self.environment.lower() == "production" and self.access_token_minutes > 30:
             raise ValueError("Production access tokens must expire within 30 minutes.")
+        if self.refresh_token_days < 1 or self.refresh_token_days > 90:
+            raise ValueError("REFRESH_TOKEN_DAYS must be between 1 and 90.")
         return self
 
 

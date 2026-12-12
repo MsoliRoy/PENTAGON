@@ -37,6 +37,10 @@ class AuthSession(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoke_reason: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    refresh_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
+    refresh_reuse_detected_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class Organisation(Base):
