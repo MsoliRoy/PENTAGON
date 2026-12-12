@@ -37,6 +37,7 @@ The provider key exists only in the worker process environment. It is not placed
 - 128–4096 output token limit (default 1024).
 - 10–600 second provider timeout (default 180 seconds).
 - Run input and result limited to 32 KiB at the API boundary.
+- Each completed run writes one append-only workspace-scoped usage event containing provider, model, prompt/completion token counts and latency. This is worker-reported telemetry, not a provider invoice or cost ledger.
 - Worker poll interval limited to 1–60 seconds.
 - A worker run is bound to a database lease, heartbeat, attempt budget and hard deadline.
 - Provider errors are mapped to bounded error codes and retriable classes.

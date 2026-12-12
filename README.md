@@ -35,6 +35,7 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 | Advisory execution | Opt-in worker container, Ollama provider adapter, strict structured output, heartbeat and cancellation handling; no tools or external side effects |
 | Runtime operations UI | Specialist task assignment, run requests, run-event monitoring, cancellation and owner-only worker credential lifecycle |
 | Advisory worker | Opt-in, restricted text-generation process using Ollama or an OpenAI-compatible provider; no tool calling, shell or external side effects |
+| Usage telemetry | Append-only per-run provider/model/token/latency records; worker-reported data, not a cost or billing ledger |
 
 ## Documentation
 

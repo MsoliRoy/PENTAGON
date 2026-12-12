@@ -79,7 +79,7 @@ The repository was empty when the implementation began: no application source, m
 - An opt-in Python worker polls only approved runs and uses the authenticated lease/heartbeat protocol.
 - Ollama and OpenAI-compatible providers are supported through a text-only adapter. Provider keys remain in the worker environment.
 - Provider requests never include tool definitions; no shell, browser or external integrations are available.
-- Run results include bounded advisory text, usage counts and latency. Tasks are not auto-completed.
+- Run results include bounded advisory text, usage counts and latency. Workspace-scoped append-only model usage records are persisted once per completed run. This is reported telemetry, not invoice-grade cost accounting. Tasks are not auto-completed.
 - Worker Compose profile uses a non-root user, read-only filesystem, no Linux capabilities, no-new-privileges and memory/CPU/process limits.
 - Mock-transport tests validate provider responses, URL restrictions and retry classification.
 
