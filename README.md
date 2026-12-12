@@ -46,6 +46,7 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 - [Phase 5 agent run control plane](docs/engineering/PHASE_5_AGENT_RUN_CONTROL.md)
 - [Phase 6 advisory worker](docs/engineering/PHASE_6_ADVISORY_WORKER.md)
 - [Phase 7 disposable per-run process isolation](docs/engineering/PHASE_7_DISPOSABLE_RUN_ISOLATION.md)
+- [Phase 9 passkeys and MFA step-up](docs/engineering/PHASE_9_PASSKEYS_AND_MFA.md)
 - [Production configuration and deployment gate](docs/engineering/PRODUCTION_CONFIGURATION.md)
 - [Phase 8 refresh-token lifecycle](docs/engineering/PHASE_8_REFRESH_TOKENS.md)
 - [Phase 9 WebAuthn passkeys and MFA step-up](docs/engineering/PHASE_9_WEBAUTHN_MFA.md)
