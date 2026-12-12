@@ -68,6 +68,16 @@ def _json_options(options: object) -> dict[str, Any]:
     return json.loads(options_to_json(options))
 
 
+def _authenticator_transports(values: list[str] | None) -> list[AuthenticatorTransport]:
+    transports: list[AuthenticatorTransport] = []
+    for value in values or []:
+        try:
+            transports.append(AuthenticatorTransport(value))
+        except ValueError:
+            continue
+    return transports
+
+
 async def _set_user_scope(session: AsyncSession, user_id: UUID) -> None:
     if session.get_bind().dialect.name == "postgresql":
         await session.execute(
@@ -331,7 +341,7 @@ async def authentication_options(
         allow_credentials=[
             PublicKeyCredentialDescriptor(
                 id=item.credential_id,
-                transports=[AuthenticatorTransport(value) for value in (item.transports or [])],
+                transports=_authenticator_transports(item.transports),
             )
             for item in credentials
         ],

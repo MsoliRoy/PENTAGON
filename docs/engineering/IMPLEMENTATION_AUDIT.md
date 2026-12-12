@@ -48,11 +48,14 @@ CI run #213 completed successfully on implementation commit `be89d354b8f845b0351
 - Access JWTs carry a session identifier (`sid`) backed by a per-login `auth_sessions` row. Authenticated API requests require the row to be active and unexpired; the server-side logout endpoint revokes only that login, leaving other concurrent sessions intact.
 - Migrations 0007 and 0008 add the RLS-protected session registry, one-time refresh-token digest and replay detection. PostgreSQL integration coverage verifies successful token rotation, stale-token replay revoking that session, and independent session preservation.
 - Unit tests cover accepted and rejected production configuration.
+- Migration 0009 adds credential public-key material, authenticator metadata, one-use challenge records and the session MFA timestamp under user-scoped PostgreSQL RLS.
+- The identity API performs WebAuthn registration and assertion verification with required user verification, bound RP ID/origin/challenge and five-minute password/MFA recency windows. Browser-facing routes store tokens only in HTTP-only cookies; the Settings page supports passkey registration, verification and revocation.
+- PostgreSQL integration coverage checks reauthentication, registration option issuance, challenge one-time consumption and denial of MFA when no passkey exists. A fully signed authenticator fixture and live browser/device acceptance run remain outstanding.
 - Production configuration and deployment prerequisites are documented separately from the local development workflow.
 
 ## 5. Remaining production gates
 
-- Session lifecycle: per-login server-side revocation and refresh-token rotation/reuse detection are implemented. MFA/passkeys, account recovery, privileged step-up and session/device management remain.
+- Session lifecycle: per-login server-side revocation, refresh-token rotation/reuse detection, passkey registration and server-verified MFA step-up for sensitive approvals/policy/worker administration are implemented. Account recovery, recovery codes, session/device management and login throttling remain.
 - Login/API rate limiting and abuse protection.
 - OCI/VM-grade isolation for any future untrusted code or tool execution, plus enforceable destination-level network egress allowlisting.
 - Enforceable provider/token/cost budgets and atomic budget reservations.
@@ -63,4 +66,4 @@ CI run #213 completed successfully on implementation commit `be89d354b8f845b0351
 
 ## 6. Release disposition
 
-**Not production-ready.** Phases 1–7 provide a governed advisory orchestration baseline, not unrestricted autonomy. The advisory worker is opt-in. Per-run process containment is implemented for the fixed advisory operation, but it is not a hostile-code sandbox and does not provide destination-level egress enforcement. Do not run untrusted code or enable arbitrary tool execution. This branch is a draft implementation PR; do not treat the deployment as accepted for sensitive client data.
+**Not production-ready.** Phases 1–9 provide a governed advisory orchestration baseline, not unrestricted autonomy. The advisory worker is opt-in. Per-run process containment is implemented for the fixed advisory operation, but it is not a hostile-code sandbox and does not provide destination-level egress enforcement. Do not run untrusted code or enable arbitrary tool execution. This branch is a draft implementation PR; do not treat the deployment as accepted for sensitive client data.

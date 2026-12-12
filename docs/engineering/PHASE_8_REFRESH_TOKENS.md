@@ -24,4 +24,4 @@ Refresh tokens are single-use. Concurrent requests that all encounter an expired
 
 ## Remaining release gates
 
-MFA/WebAuthn, recovery codes, account recovery, session/device management UI, login throttling, API rate limits and independent security testing remain outstanding.
+WebAuthn passkey registration and MFA step-up are now implemented in Phase 9. Recovery codes, account recovery, session/device management UI, login throttling, API rate limits and independent security testing remain outstanding.
