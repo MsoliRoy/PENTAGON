@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { Icon } from "@/components/icon";
-import type { Agent, AgentStatus } from "@/lib/types";
+import type { ActiveContext, Agent, AgentStatus } from "@/lib/types";
 
 type ApiError = { detail?: string; message?: string };
 
@@ -18,6 +18,7 @@ async function errorMessage(response: Response): Promise<string> {
 
 export function AgentRegistry() {
   const [agents, setAgents] = useState<Agent[]>([]);
+  const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState("");
   const [error, setError] = useState("");
@@ -41,7 +42,19 @@ export function AgentRegistry() {
     }
   }, []);
 
-  useEffect(() => { void loadAgents(); }, [loadAgents]);
+  useEffect(() => {
+    void loadAgents();
+    void (async () => {
+      try {
+        const response = await fetch("/api/context", { cache: "no-store" });
+        if (!response.ok) return;
+        const body = (await response.json()) as { context: ActiveContext | null };
+        setCanManage(body.context?.permissions.includes("agent.manage") ?? false);
+      } catch {
+        setCanManage(false);
+      }
+    })();
+  }, [loadAgents]);
 
   async function registerAgent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -100,7 +113,7 @@ export function AgentRegistry() {
         <div><strong>Advisory registry only</strong><span>Registration and activation do not start a worker, grant tools or authorise external actions. Requested tools remain metadata until separately approved by a future execution-control layer.</span></div>
       </div>
 
-      <form className="module-create-form" onSubmit={registerAgent}>
+      {canManage ? <form className="module-create-form" onSubmit={registerAgent}>
         <div className="module-form-heading"><div><span className="eyebrow">AGENT REGISTRATION</span><h2>Register a specialist</h2></div><span className="form-side-note">No execution privileges</span></div>
         <div className="form-fields agent-form-grid">
           <label><span>Agent key</span><input value={agentKey} onChange={(event) => setAgentKey(event.target.value.toLowerCase().replace(/\s+/g, "-"))} placeholder="research-analyst" pattern="^[a-z][a-z0-9-]*$" minLength={3} maxLength={80} required /></label>
@@ -110,7 +123,7 @@ export function AgentRegistry() {
           <label className="agent-field-wide"><span>Requested tools <small>Recorded as requests only</small></span><input value={requestedTools} onChange={(event) => setRequestedTools(event.target.value)} placeholder="github.read, web.search" /></label>
           <div className="agent-submit"><button className="primary-action" type="submit" disabled={saving === "new"}><Icon name="plus" size={15} /> {saving === "new" ? "Registering…" : "Register agent"}</button></div>
         </div>
-      </form>
+      </form> : <div className="governance-notice"><Icon name="lock" size={17} /><div><strong>Registry administration restricted</strong><span>Your workspace role can review agent records but cannot register or change them.</span></div></div>}
 
       {error ? <div className="inline-error" role="alert">{error}</div> : null}
       <div className="module-list-heading">
@@ -130,9 +143,9 @@ export function AgentRegistry() {
             <div className="agent-security-line"><Icon name="lock" size={13} /><span>Advisory mode · {agent.tool_grants.length} tool grants</span></div>
             {agent.requested_tools.length ? <div className="agent-requested-tools">Requested: {agent.requested_tools.join(", ")}</div> : null}
             <div className="agent-card-actions">
-              {agent.status === "draft" || agent.status === "paused" ? <button className="quiet-action" type="button" onClick={() => void updateAgent(agent, "active")} disabled={saving === agent.id}>Activate registry</button> : null}
-              {agent.status === "active" ? <button className="quiet-action" type="button" onClick={() => void updateAgent(agent, "paused")} disabled={saving === agent.id}>Pause</button> : null}
-              {agent.status !== "retired" ? <button className="quiet-action quiet-danger" type="button" onClick={() => void updateAgent(agent, "retired")} disabled={saving === agent.id}>Retire</button> : null}
+              {canManage && (agent.status === "draft" || agent.status === "paused") ? <button className="quiet-action" type="button" onClick={() => void updateAgent(agent, "active")} disabled={saving === agent.id}>Activate registry</button> : null}
+              {canManage && agent.status === "active" ? <button className="quiet-action" type="button" onClick={() => void updateAgent(agent, "paused")} disabled={saving === agent.id}>Pause</button> : null}
+              {canManage && agent.status !== "retired" ? <button className="quiet-action quiet-danger" type="button" onClick={() => void updateAgent(agent, "retired")} disabled={saving === agent.id}>Retire</button> : null}
             </div>
           </article>
         ))}

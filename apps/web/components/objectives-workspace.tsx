@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { Icon } from "@/components/icon";
-import type { Objective, ObjectiveStatus, Task, TaskStatus } from "@/lib/types";
+import type { ActiveContext, Objective, ObjectiveStatus, Task, TaskStatus } from "@/lib/types";
 
 type ApiError = { detail?: string; message?: string };
 
@@ -30,6 +30,7 @@ const taskNext: Partial<Record<TaskStatus, TaskStatus>> = {
 
 export function ObjectivesWorkspace() {
   const [objectives, setObjectives] = useState<Objective[]>([]);
+  const [permissions, setPermissions] = useState<string[]>([]);
   const [tasks, setTasks] = useState<Record<string, Task[]>>({});
   const [expanded, setExpanded] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -53,7 +54,23 @@ export function ObjectivesWorkspace() {
     }
   }, []);
 
-  useEffect(() => { void loadObjectives(); }, [loadObjectives]);
+  useEffect(() => {
+    void loadObjectives();
+    void (async () => {
+      try {
+        const response = await fetch("/api/context", { cache: "no-store" });
+        if (!response.ok) return;
+        const body = (await response.json()) as { context: ActiveContext | null };
+        setPermissions(body.context?.permissions ?? []);
+      } catch {
+        setPermissions([]);
+      }
+    })();
+  }, [loadObjectives]);
+
+  const canCreateObjective = permissions.includes("objective.create");
+  const canPlan = permissions.includes("objective.plan");
+  const canAssignTasks = permissions.includes("task.assign");
 
   async function loadTasks(objectiveId: string) {
     setSaving(`tasks:${objectiveId}`);
@@ -160,7 +177,7 @@ export function ObjectivesWorkspace() {
 
   return (
     <div className="workspace-module">
-      <form className="module-create-form" onSubmit={createObjective}>
+      {canCreateObjective ? <form className="module-create-form" onSubmit={createObjective}>
         <div className="module-form-heading">
           <div><span className="eyebrow">OBJECTIVE INTAKE</span><h2>Define an outcome</h2></div>
           <span className="form-side-note">Workspace-scoped</span>
@@ -172,7 +189,7 @@ export function ObjectivesWorkspace() {
             <Icon name="plus" size={15} /> {saving === "objective:new" ? "Creating…" : "Add objective"}
           </button>
         </div>
-      </form>
+      </form> : <div className="governance-notice"><Icon name="lock" size={17} /><div><strong>Read-only objective access</strong><span>Your workspace role can review objectives but cannot create them.</span></div></div>}
 
       {error ? <div className="inline-error" role="alert">{error}</div> : null}
 
@@ -214,8 +231,8 @@ export function ObjectivesWorkspace() {
                   <span className="objective-date">Created {new Date(objective.created_at).toLocaleDateString()}</span>
                 </div>
                 <div className="objective-actions">
-                  {nextStatus ? <button className="quiet-action" type="button" onClick={() => void updateObjective(objective, nextStatus)} disabled={saving === objective.id}>{nextStatus === "active" ? "Activate" : nextStatus === "on_hold" ? "Place on hold" : "Resume"}</button> : null}
-                  {objective.status === "active" ? <button className="quiet-action" type="button" onClick={() => void updateObjective(objective, "completed")} disabled={saving === objective.id}>Complete</button> : null}
+                  {canPlan && nextStatus ? <button className="quiet-action" type="button" onClick={() => void updateObjective(objective, nextStatus)} disabled={saving === objective.id}>{nextStatus === "active" ? "Activate" : nextStatus === "on_hold" ? "Place on hold" : "Resume"}</button> : null}
+                  {canPlan && objective.status === "active" ? <button className="quiet-action" type="button" onClick={() => void updateObjective(objective, "completed")} disabled={saving === objective.id}>Complete</button> : null}
                 </div>
               </div>
 
@@ -229,11 +246,11 @@ export function ObjectivesWorkspace() {
                       <div className="task-row" key={task.id}>
                         <span className={`task-state state-${task.status}`} />
                         <div className="task-copy"><strong>{task.title}</strong><small>{task.status.replace("_", " ")} · {task.priority} priority</small></div>
-                        {nextTaskStatus ? <button className="quiet-action" type="button" onClick={() => void updateTask(task, nextTaskStatus)} disabled={saving === task.id}>{nextTaskStatus === "completed" ? "Complete" : nextTaskStatus === "in_progress" ? "Start" : "Queue"}</button> : null}
+                        {canAssignTasks && nextTaskStatus ? <button className="quiet-action" type="button" onClick={() => void updateTask(task, nextTaskStatus)} disabled={saving === task.id}>{nextTaskStatus === "completed" ? "Complete" : nextTaskStatus === "in_progress" ? "Start" : "Queue"}</button> : null}
                       </div>
                     );
                   })}
-                  {objective.status !== "completed" && objective.status !== "cancelled" ? (
+                  {canPlan && objective.status !== "completed" && objective.status !== "cancelled" ? (
                     <form className="task-create-form" onSubmit={(event) => void createTask(objective.id, event)}>
                       <input value={taskTitles[objective.id] ?? ""} onChange={(event) => setTaskTitles((current) => ({ ...current, [objective.id]: event.target.value }))} placeholder="Add a task to this objective" minLength={3} maxLength={240} required />
                       <button className="secondary-action" type="submit" disabled={saving === `task:new:${objective.id}`}>Add task</button>
