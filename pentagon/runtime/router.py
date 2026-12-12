@@ -14,13 +14,13 @@ from pentagon.core.request_context import RequestContext
 from pentagon.governance.approval_models import ApprovalRequest, PolicyRule
 from pentagon.governance.service import record_event
 from pentagon.identity.dependencies import require_permission
-from pentagon.runtime.models import AgentRun, AgentRunEvent, WorkerCredential
+from pentagon.runtime.models import AgentRun, WorkerCredential
 from pentagon.runtime.schemas import (
     AgentRunCreate,
     AgentRunRead,
+    WorkerClaimedRun,
     WorkerClaimRequest,
     WorkerClaimResponse,
-    WorkerClaimedRun,
     WorkerCompleteRequest,
     WorkerCredentialCreate,
     WorkerCredentialCreated,
@@ -392,8 +392,6 @@ async def create_agent_run(
         await session.commit()
         raise HTTPException(status_code=403, detail="Policy explicitly denies agent runs.")
     try:
-        from pentagon.runtime.service import canonical_json
-
         payload_size = len(canonical_json(payload.input_payload).encode("utf-8"))
     except (TypeError, ValueError):
         raise HTTPException(status_code=422, detail="Run input must be strict JSON.") from None
