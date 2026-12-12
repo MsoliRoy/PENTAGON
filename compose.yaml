@@ -116,6 +116,7 @@ services:
       PENTAGON_POLL_INTERVAL_SECONDS: 3
       PENTAGON_HEARTBEAT_INTERVAL_SECONDS: 20
       PENTAGON_REQUEST_TIMEOUT_SECONDS: 120
+      PENTAGON_MAX_OUTPUT_TOKENS: 1024
     depends_on:
       api:
         condition: service_healthy
