@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { Icon, type IconName } from "@/components/icon";
@@ -24,6 +24,7 @@ interface ConsoleShellProps {
 
 export function ConsoleShell({ initialSession, children }: ConsoleShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [organisationId, setOrganisationId] = useState("");
   const [workspaceId, setWorkspaceId] = useState("");
@@ -61,7 +62,8 @@ export function ConsoleShell({ initialSession, children }: ConsoleShellProps) {
     setWorkspaceId(wsId);
     setActiveContext(result.context);
     setContextError("");
-  }, []);
+    router.refresh();
+  }, [router]);
 
   useEffect(() => {
     let cancelled = false;

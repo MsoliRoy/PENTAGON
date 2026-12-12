@@ -1,26 +1,19 @@
-import { Icon } from "@/components/icon";
-import { ModulePage } from "@/components/module-page";
+import { ApprovalCentre } from "@/components/approval-centre";
 
 export const metadata = { title: "Approvals" };
 
 export default function ApprovalsPage() {
   return (
-    <ModulePage
-      eyebrow="GOVERNANCE / HUMAN AUTHORITY"
-      title="Approvals"
-      description="Review actions that exceed pre-authorised autonomy or carry material consequences."
-      icon="shield-check"
-      status="Queue not connected"
-      statusTone="warning"
-      emptyTitle="The approval queue is not connected yet."
-      emptyDescription="No action can be treated as approved merely because an agent recommends it. Approval requests, decision reasons, delegated authorities and immutable outcomes will be shown here once the governance service is implemented."
-      nextStep="Implement approval policies, decision records and an immutable audit trail."
-    >
-      <div className="capability-row">
-        <span><Icon name="check-circle" size={15} /> Human decision rights</span>
-        <span><Icon name="check-circle" size={15} /> Policy thresholds</span>
-        <span><Icon name="check-circle" size={15} /> Decision provenance</span>
+    <div className="page-stack">
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">GOVERNANCE / HUMAN AUTHORITY</div>
+          <h1>Approvals</h1>
+          <p>Control actions that exceed pre-authorised autonomy or carry material consequences.</p>
+        </div>
+        <span className="status-badge status-success">Policy enforced</span>
       </div>
-    </ModulePage>
+      <ApprovalCentre />
+    </div>
   );
 }

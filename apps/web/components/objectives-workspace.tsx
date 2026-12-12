@@ -60,7 +60,8 @@ export function ObjectivesWorkspace() {
     try {
       const response = await fetch(`/api/objectives/${objectiveId}/tasks`, { cache: "no-store" });
       if (!response.ok) throw new Error(await errorMessage(response));
-      setTasks((current) => ({ ...current, [objectiveId]: (await response.json()) as Task[] }));
+      const items = (await response.json()) as Task[];
+      setTasks((current) => ({ ...current, [objectiveId]: items }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Tasks could not be loaded.");
     } finally {
