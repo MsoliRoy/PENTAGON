@@ -325,6 +325,21 @@ async def test_agent_run_requires_approval_and_uses_scoped_worker_lease() -> Non
             )
             assert rejected_secret_output.status_code == 422
 
+            accepted_usage_output = await client.post(
+                f"/api/v1/runtime/runs/{run['id']}/complete",
+                headers=worker_headers,
+                json={
+                    **lease,
+                    "output_payload": {
+                        "provider": "ollama",
+                        "model": "qwen2.5:0.5b",
+                        "usage": {"prompt_tokens": 18, "completion_tokens": 31},
+                        "latency_ms": 850,
+                    },
+                },
+            )
+            assert accepted_usage_output.status_code == 200
+
             completed = await client.post(
                 f"/api/v1/runtime/runs/{run['id']}/complete",
                 headers=worker_headers,

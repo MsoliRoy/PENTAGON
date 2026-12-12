@@ -23,7 +23,16 @@ def _reject_credential_fields(value: dict[str, object]) -> dict[str, object]:
                 if not isinstance(key, str):
                     raise ValueError("Payload object keys must be strings.")
                 normalised_key = "".join(character for character in key.lower() if character.isalnum())
-                if any(fragment in normalised_key for fragment in sensitive_fragments):
+                usage_metadata_keys = {
+                    "prompttokens",
+                    "completiontokens",
+                    "totaltokens",
+                    "cachedtokens",
+                }
+                if (
+                    normalised_key not in usage_metadata_keys
+                    and any(fragment in normalised_key for fragment in sensitive_fragments)
+                ):
                     raise ValueError("Payloads must not contain credentials or secrets.")
                 inspect(nested)
         elif isinstance(item, list):
