@@ -28,3 +28,7 @@ out/
 postgres_data/
 .coverage
 htmlcov/
+
+# Local advisory worker credentials and provider settings
+.env.worker
+.env.worker.local
