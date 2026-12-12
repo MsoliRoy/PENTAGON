@@ -44,7 +44,7 @@ jobs:
         run: python -m pip install --upgrade pip && pip install ".[dev]"
       - name: Create restricted application database role
         run: |
-          psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          psql "postgresql://pentagon_migrator:test-migrator-password@localhost:5432/pentagon" -v ON_ERROR_STOP=1 <<'SQL'
           CREATE ROLE pentagon_app LOGIN PASSWORD 'test-app-password';
           GRANT CONNECT ON DATABASE pentagon TO pentagon_app;
           GRANT USAGE ON SCHEMA public TO pentagon_app;
