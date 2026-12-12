@@ -21,7 +21,7 @@ _bearer = HTTPBearer(auto_error=False)
 
 
 async def _set_user_scope(session: AsyncSession, user_id: UUID) -> None:
-    # SQLite is used for fast unit/integration tests; PostgreSQL enforces RLS.
+    # SQLite is used for fast tests; PostgreSQL enforces row-level security.
     if session.get_bind().dialect.name == "postgresql":
         await session.execute(
             text("SELECT set_config('app.user_id', :user_id, true)"),
@@ -48,6 +48,8 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         ) from None
 
+    # A valid signed token establishes the subject before the RLS-protected user lookup.
+    await _set_user_scope(session, user_id)
     user = await session.get(User, user_id)
     if user is None or not user.is_active:
         raise HTTPException(
@@ -55,8 +57,6 @@ async def get_current_user(
             detail="Invalid or inactive account.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-
-    await _set_user_scope(session, user.id)
     return user
 
 
