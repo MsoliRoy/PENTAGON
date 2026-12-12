@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 
 @pytest.mark.asyncio
-async def test_postgres_rls_hides_other_organisations_and_workspaces() -> None:
+async def test_postgres_rls_hides_other_organisations_users_and_workspaces() -> None:
     admin_url = os.getenv("MIGRATION_DATABASE_URL")
     app_url = os.getenv("PENTAGON_TEST_APP_DATABASE_URL")
     if not admin_url or not app_url:
@@ -17,6 +17,8 @@ async def test_postgres_rls_hides_other_organisations_and_workspaces() -> None:
     org_a, org_b = uuid4(), uuid4()
     workspace_a, workspace_b = uuid4(), uuid4()
     suffix = uuid4().hex
+    email_a = f"a-{suffix}@example.test"
+    email_b = f"b-{suffix}@example.test"
     admin_engine = create_async_engine(admin_url)
     app_engine = create_async_engine(app_url)
 
@@ -28,8 +30,8 @@ async def test_postgres_rls_hides_other_organisations_and_workspaces() -> None:
                     "VALUES (:id, :email, :name, 'test-hash')"
                 ),
                 [
-                    {"id": user_a, "email": f"a-{suffix}@example.test", "name": "A"},
-                    {"id": user_b, "email": f"b-{suffix}@example.test", "name": "B"},
+                    {"id": user_a, "email": email_a, "name": "A"},
+                    {"id": user_b, "email": email_b, "name": "B"},
                 ],
             )
             await connection.execute(
@@ -87,10 +89,29 @@ async def test_postgres_rls_hides_other_organisations_and_workspaces() -> None:
 
         async with app_engine.connect() as connection:
             async with connection.begin():
+                unscoped_users = (
+                    await connection.execute(text("SELECT email FROM users"))
+                ).scalars().all()
+                assert unscoped_users == []
+
+                auth_row = (
+                    await connection.execute(
+                        text(
+                            "SELECT id, email FROM public.authenticate_user(:email)"
+                        ),
+                        {"email": email_a},
+                    )
+                ).mappings().one()
+                assert auth_row["id"] == user_a
+                assert auth_row["email"] == email_a
+
                 await connection.execute(
                     text("SELECT set_config('app.user_id', :user_id, true)"),
                     {"user_id": str(user_a)},
                 )
+                visible_users = (
+                    await connection.execute(text("SELECT email FROM users"))
+                ).scalars().all()
                 visible_orgs = (
                     await connection.execute(text("SELECT slug FROM organisations"))
                 ).scalars().all()
@@ -98,6 +119,7 @@ async def test_postgres_rls_hides_other_organisations_and_workspaces() -> None:
                     await connection.execute(text("SELECT slug FROM workspaces"))
                 ).scalars().all()
 
+        assert visible_users == [email_a]
         assert visible_orgs == [f"visible-{suffix}"]
         assert visible_workspaces == [f"visible-ws-{suffix}"]
     finally:
