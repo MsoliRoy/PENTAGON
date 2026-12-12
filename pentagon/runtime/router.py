@@ -654,6 +654,8 @@ async def claim_agent_run(
         metadata={"attempt": run.attempt_count, "lease_expires_at": lease_expires_at.isoformat()},
     )
     await session.flush()
+    if run.approval_request_id is None:
+        raise HTTPException(status_code=409, detail="Approved run is missing its approval reference.")
     response = WorkerClaimedRun(
         id=run.id,
         task_id=run.task_id,

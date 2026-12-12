@@ -109,8 +109,13 @@ def upgrade() -> None:
         organisation_id = NULLIF(current_setting('app.organisation_id', true), '')::uuid
         AND workspace_id = NULLIF(current_setting('app.workspace_id', true), '')::uuid
     """
+    # The narrowly scoped SECURITY DEFINER token lookup is owned by the
+    # migration role. Do not FORCE RLS on this table: ordinary pentagon_app
+    # queries still use RLS, while that trusted function owner can resolve a
+    # token hash before the request's tenant scope is known.
     for table in ("worker_credentials", "agent_runs", "agent_run_events"):
         op.execute(f'ALTER TABLE "{table}" ENABLE ROW LEVEL SECURITY')
+    for table in ("agent_runs", "agent_run_events"):
         op.execute(f'ALTER TABLE "{table}" FORCE ROW LEVEL SECURITY')
     for table in ("worker_credentials", "agent_runs"):
         op.execute(f"""

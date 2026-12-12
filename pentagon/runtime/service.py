@@ -1,6 +1,6 @@
 import hashlib
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import select
@@ -89,8 +89,11 @@ async def sync_run_for_approval(
     if run is None or run.status != "awaiting_approval":
         return
     if approval_request.status == "approved":
+        now = datetime.now(UTC)
         run.status = "queued"
-        run.next_attempt_at = datetime.now(UTC)
+        run.next_attempt_at = now
+        run.hard_deadline_at = now + timedelta(seconds=run.max_runtime_seconds)
+        run.completed_at = None
         event_type = "agent_run.approved_and_queued"
     elif approval_request.status in {"rejected", "cancelled", "expired"}:
         run.status = "cancelled"
