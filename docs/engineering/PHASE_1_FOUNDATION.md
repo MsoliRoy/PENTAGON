@@ -14,7 +14,7 @@ Copy .env.example to .env.
 
 Replace all placeholder values in .env. Use distinct, strong values for PENTAGON_DB_PASSWORD, PENTAGON_APP_DB_PASSWORD and JWT_SECRET_KEY.
 
-Do not commit .env. The migration database credential is privileged; the API runtime uses the separate pentagon_app role.
+Do not commit .env. The migration database credential is privileged and is injected only into the one-shot migrate service. The running API receives only the separate pentagon_app runtime credential.
 
 ## 2. Start the local stack
 
@@ -24,14 +24,14 @@ docker compose ps
 docker compose logs -f api
 ~~~
 
-The API container applies Alembic migrations before starting Uvicorn. PostgreSQL is exposed only on the local loopback interface at port 5433; the API is exposed on local port 8000.
+PostgreSQL is exposed only on the local loopback interface at port 5433; the API is exposed on local port 8000. A one-shot migrate service applies Alembic migrations and must complete successfully before the API starts. The API container never receives the migration database credential.
 
 ## 3. Provision the first owner
 
-Public sign-up is intentionally disabled. Provision the first owner using the privileged migration connection:
+Public sign-up is intentionally disabled. Provision the first owner in a separate one-shot container using the privileged migration service:
 
 ~~~bash
-docker compose exec api python -m scripts.provision_owner
+docker compose run --rm migrate python -m scripts.provision_owner
 ~~~
 
 The command prompts for owner email, display name and password. It provisions two separate scopes:
