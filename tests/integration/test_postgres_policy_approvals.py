@@ -111,6 +111,7 @@ async def test_workspace_policy_and_approval_workflow() -> None:
             await connection.execute(text("DELETE FROM approval_decisions WHERE workspace_id = :workspace_id"), {"workspace_id": workspace_id})
             await connection.execute(text("DELETE FROM approval_requests WHERE workspace_id = :workspace_id"), {"workspace_id": workspace_id})
             await connection.execute(text("DELETE FROM policy_rules WHERE workspace_id = :workspace_id"), {"workspace_id": workspace_id})
+            await connection.execute(text("DELETE FROM audit_events WHERE workspace_id = :workspace_id"), {"workspace_id": workspace_id})
             await connection.execute(text("DELETE FROM workspace_memberships WHERE user_id IN (:a, :b)"), {"a": requester_id, "b": approver_id})
             await connection.execute(text("DELETE FROM organisation_memberships WHERE user_id IN (:a, :b)"), {"a": requester_id, "b": approver_id})
             await connection.execute(text("DELETE FROM workspaces WHERE id = :id"), {"id": workspace_id})
