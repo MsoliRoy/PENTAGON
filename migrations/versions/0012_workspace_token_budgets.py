@@ -29,8 +29,8 @@ def upgrade() -> None:
     op.create_table(
         "workspace_token_budget_periods",
         sa.Column("id", uuid, primary_key=True, server_default=sa.text("gen_random_uuid()")),
-        sa.Column("organisation_id", uuid, sa.ForeignKey("organisations.id"), nullable=False),
-        sa.Column("workspace_id", uuid, sa.ForeignKey("workspaces.id"), nullable=False),
+        sa.Column("organisation_id", uuid, sa.ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False),
+        sa.Column("workspace_id", uuid, sa.ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False),
         sa.Column("period_start", sa.Date(), nullable=False),
         sa.Column("monthly_limit_tokens", sa.Integer(), nullable=False),
         sa.Column("reserved_tokens", sa.Integer(), nullable=False, server_default="0"),
@@ -44,8 +44,8 @@ def upgrade() -> None:
     op.create_table(
         "run_token_reservations",
         sa.Column("id", uuid, primary_key=True, server_default=sa.text("gen_random_uuid()")),
-        sa.Column("organisation_id", uuid, sa.ForeignKey("organisations.id"), nullable=False),
-        sa.Column("workspace_id", uuid, sa.ForeignKey("workspaces.id"), nullable=False),
+        sa.Column("organisation_id", uuid, sa.ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False),
+        sa.Column("workspace_id", uuid, sa.ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False),
         sa.Column("run_id", uuid, sa.ForeignKey("agent_runs.id", ondelete="CASCADE"), nullable=False),
         sa.Column("period_id", uuid, sa.ForeignKey("workspace_token_budget_periods.id", ondelete="CASCADE"), nullable=False),
         sa.Column("reserved_tokens", sa.Integer(), nullable=False),
