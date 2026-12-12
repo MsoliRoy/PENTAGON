@@ -359,6 +359,36 @@ async def test_agent_run_requires_approval_and_uses_scoped_worker_lease() -> Non
             assert cancelled_approval.status_code == 200
             assert cancelled_approval.json()["status"] == "cancelled"
 
+            expiring_run = await client.post(
+                "/api/v1/runtime/runs",
+                headers=requester_headers,
+                json={
+                    **run_payload,
+                    "idempotency_key": f"ci-expire-{suffix}",
+                },
+            )
+            assert expiring_run.status_code == 201
+            async with admin_engine.begin() as connection:
+                await connection.execute(
+                    text(
+                        "UPDATE approval_requests SET expires_at = now() - interval '1 minute' "
+                        "WHERE id = :id"
+                    ),
+                    {"id": expiring_run.json()["approval_request_id"]},
+                )
+            expired_approval = await client.get(
+                f"/api/v1/approvals/{expiring_run.json()['approval_request_id']}",
+                headers=requester_headers,
+            )
+            assert expired_approval.status_code == 200
+            assert expired_approval.json()["status"] == "expired"
+            expired_run = await client.get(
+                f"/api/v1/runtime/runs/{expiring_run.json()['id']}",
+                headers=requester_headers,
+            )
+            assert expired_run.status_code == 200
+            assert expired_run.json()["status"] == "cancelled"
+
             revoke = await client.patch(
                 f"/api/v1/runtime/workers/{credential_response.json()['id']}",
                 headers=requester_headers,
