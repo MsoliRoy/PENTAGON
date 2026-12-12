@@ -125,8 +125,7 @@ services:
 networks:
   database:
     internal: true
-  application:
-    internal: true
+  application: {}
   worker_plane:
     internal: true
 
