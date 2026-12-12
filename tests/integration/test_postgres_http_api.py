@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from pentagon.api.app import create_app
+from pentagon.core.database import engine as application_engine
 from pentagon.core.security import hash_password
 
 
@@ -191,3 +192,4 @@ async def test_postgres_http_authentication_and_workspace_scope() -> None:
                 {"a": user_a, "b": user_b},
             )
         await admin_engine.dispose()
+        await application_engine.dispose()
