@@ -169,6 +169,28 @@ async def test_postgres_http_authentication_and_workspace_scope() -> None:
                 },
             )
             assert cross_workspace.status_code == 403
+
+            second_login = await client.post(
+                "/api/v1/auth/token",
+                json={"email": email_a, "password": password},
+            )
+            assert second_login.status_code == 200
+            second_token = second_login.json()["access_token"]
+            second_headers = {"Authorization": f"Bearer {second_token}"}
+
+            logout_first = await client.post("/api/v1/auth/logout", headers=headers)
+            assert logout_first.status_code == 200
+            assert logout_first.json() == {"revoked": True}
+            assert (await client.get("/api/v1/me", headers=headers)).status_code == 401
+
+            second_session = await client.get("/api/v1/me", headers=second_headers)
+            assert second_session.status_code == 200
+            assert second_session.json()["id"] == str(user_a)
+
+            logout_second = await client.post("/api/v1/auth/logout", headers=second_headers)
+            assert logout_second.status_code == 200
+            assert logout_second.json() == {"revoked": True}
+            assert (await client.get("/api/v1/me", headers=second_headers)).status_code == 401
     finally:
         async with admin_engine.begin() as connection:
             await connection.execute(
