@@ -73,3 +73,29 @@ async def test_ollama_provider_marks_rate_limit_as_retryable() -> None:
         await provider.generate({"instruction": "Prepare an analysis."})
     assert error.value.code == "model_rate_limited"
     assert error.value.retryable is True
+
+
+@pytest.mark.asyncio
+async def test_ollama_provider_bounds_utf8_and_escaped_output_size() -> None:
+    oversized = {
+        "summary": "\\x01" * 4000,
+        "findings": ["\\x02" * 1000 for _ in range(20)],
+        "recommendations": ["\\x03" * 1000 for _ in range(20)],
+        "limitations": "\\x04" * 2000,
+    }
+
+    async def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={"message": {"content": json.dumps(oversized)}},
+        )
+
+    provider = OllamaProvider(
+        base_url="http://ollama.test:11434",
+        model_name="test-model",
+        transport=httpx.MockTransport(handler),
+    )
+    output = await provider.generate({"instruction": "Prepare an analysis."})
+
+    encoded = json.dumps(output, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    assert len(encoded) <= 24 * 1024
