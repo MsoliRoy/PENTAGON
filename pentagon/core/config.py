@@ -1,6 +1,6 @@
 import urllib.parse
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _PLACEHOLDER_MARKERS = (
@@ -82,6 +82,8 @@ class Settings(BaseSettings):
     webauthn_rp_name: str = "PENTAGON"
     webauthn_origin: str = "http://localhost:3000"
     require_mfa_for_sensitive_actions: bool = False
+    max_output_tokens: int = Field(default=1024, ge=128, le=4096)
+    default_monthly_token_budget: int = Field(default=1000000, ge=10000, le=1000000000)
 
     @model_validator(mode="after")
     def validate_runtime_configuration(self) -> "Settings":

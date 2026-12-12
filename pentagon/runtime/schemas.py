@@ -1,5 +1,5 @@
 import math
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -192,3 +192,17 @@ class ModelUsageEventRead(BaseModel):
     latency_ms: int
     source: str
     created_at: datetime
+
+
+class WorkspaceTokenBudgetRead(BaseModel):
+    enabled: bool
+    monthly_limit_tokens: int
+    period_start: date
+    reserved_tokens: int
+    consumed_tokens: int
+    remaining_tokens: int
+
+
+class WorkspaceTokenBudgetUpdate(BaseModel):
+    enabled: bool = True
+    monthly_limit_tokens: int = Field(ge=10000, le=1000000000)

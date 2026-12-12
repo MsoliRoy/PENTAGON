@@ -1,10 +1,11 @@
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
     JSON,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -178,3 +179,61 @@ class ModelUsageEvent(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+
+class WorkspaceTokenBudget(Base):
+    __tablename__ = "workspace_token_budgets"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "workspace_id", name="uq_workspace_token_budget_scope"),
+        CheckConstraint("monthly_limit_tokens BETWEEN 10000 AND 1000000000", name="ck_workspace_token_budget_limit"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    organisation_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("organisations.id"), nullable=False)
+    workspace_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("workspaces.id"), nullable=False)
+    monthly_limit_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=1_000_000)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
+class WorkspaceTokenBudgetPeriod(Base):
+    __tablename__ = "workspace_token_budget_periods"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "workspace_id", "period_start", name="uq_workspace_token_budget_period"),
+        CheckConstraint("monthly_limit_tokens >= 0 AND reserved_tokens >= 0 AND consumed_tokens >= 0", name="ck_workspace_token_budget_period_nonnegative"),
+        Index("ix_workspace_token_budget_period_scope", "workspace_id", "period_start"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    organisation_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("organisations.id"), nullable=False)
+    workspace_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("workspaces.id"), nullable=False)
+    period_start: Mapped[date] = mapped_column(Date, nullable=False)
+    monthly_limit_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
+    reserved_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    consumed_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
+class RunTokenReservation(Base):
+    __tablename__ = "run_token_reservations"
+    __table_args__ = (
+        UniqueConstraint("run_id", name="uq_run_token_reservation_run"),
+        CheckConstraint("reserved_tokens >= 0 AND per_attempt_tokens >= 0", name="ck_run_token_reservation_nonnegative"),
+        CheckConstraint("status IN ('reserved', 'settled', 'released')", name="ck_run_token_reservation_status"),
+        Index("ix_run_token_reservation_period", "period_id", "status"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    organisation_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("organisations.id"), nullable=False)
+    workspace_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("workspaces.id"), nullable=False)
+    run_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("agent_runs.id", ondelete="CASCADE"), nullable=False)
+    period_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("workspace_token_budget_periods.id", ondelete="RESTRICT"), nullable=False)
+    reserved_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
+    per_attempt_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="reserved")
+    settled_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -41,6 +41,7 @@ The repository was empty when the implementation began: no application source, m
 - Fail-closed policy rules and payload-digest-bound human approvals.
 - Distinct approver quorum, bounded expiry and requester self-approval protection.
 - Idempotent run admission; workspace-scoped worker credentials; lease, heartbeat, retry, cancellation and event history.
+- Monthly workspace token ceilings with per-run reservations across retries, idempotent settlement and release of unstarted runs; budget state is tenant-RLS protected.
 - Optional Ollama advisory worker, strict structured output, redaction and bounded telemetry.
 - Per-run disposable process execution with sanitized child environment, control-plane credential separation, Linux CPU/address-space/process/file limits, no-new-privileges, bounded output and process-group cleanup on cancellation.
 - Worker has no shell, browser, arbitrary tool execution, secret handoff or external side-effect capability.
@@ -57,7 +58,7 @@ The backend tests additionally cover account login throttling and its reset, HMA
 - Production API startup rejects weak/placeholder JWT secrets and database URLs that do not use the dedicated pentagon_app role with a strong non-loopback credential.
 - Production migration startup requires a separate pentagon_migrator credential and distinct password.
 - Production access-token expiry is capped at 30 minutes.
-- Migrations 0007–0011 add the RLS-protected session registry, one-time refresh-token rotation/replay state, passkey credentials and session-bound WebAuthn challenges, HMAC-only login throttle state, recovery codes and session device metadata.
+- Migrations 0007–0012 add the RLS-protected session registry, one-time refresh-token rotation/replay state, passkey credentials and session-bound WebAuthn challenges, HMAC-only login throttle state, recovery codes/session device metadata, and workspace monthly token budgets/reservations.
 - WebAuthn challenge records are session- and user-bound, short-lived and one-use. MFA step-up is bounded to five minutes and is enforced for approval decisions, policy changes and worker credential management when enabled.
 - The advisory worker remains opt-in. Each fixed advisory operation runs in a fresh process with a sanitized environment, OS resource ceilings and process-tree cleanup.
 
@@ -67,7 +68,7 @@ The backend tests additionally cover account login throttling and its reset, HMA
 - API-wide and source-network rate limiting, bot/credential-stuffing defence beyond account-keyed login throttling, and broader security monitoring.
 - OCI/VM-grade isolation for any future untrusted code or arbitrary tool execution. The current per-run process boundary is for the fixed advisory provider only.
 - Enforceable destination-level network egress allowlisting.
-- Enforceable provider/token/cost budgets, atomic budget reservations, provider routing/failover and invoice reconciliation.
+- Provider-specific USD pricing, invoice-grade reconciliation and provider routing/failover. Phase 12 provides a token-unit quota, not a monetary budget.
 - Managed secrets, TLS certificate lifecycle, monitoring, alerting, encrypted backups, tested recovery, incident response and deployment controls.
 - Live advisory-worker validation on its target host, including a trusted private Ollama endpoint and production secret delivery.
 - Independent threat modelling, security review, penetration testing and formal production acceptance.

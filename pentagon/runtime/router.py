@@ -15,6 +15,7 @@ from pentagon.core.request_context import RequestContext
 from pentagon.governance.approval_models import ApprovalRequest, PolicyRule
 from pentagon.governance.service import record_event
 from pentagon.identity.dependencies import require_permission
+from pentagon.runtime.budget_service import TokenBudgetExceeded, get_workspace_budget, reserve_run_tokens, settle_run_tokens, update_workspace_budget
 from pentagon.runtime.models import AgentRun, AgentRunEvent, ModelUsageEvent, WorkerCredential
 from pentagon.runtime.schemas import (
     AgentRunCreate,
@@ -33,6 +34,8 @@ from pentagon.runtime.schemas import (
     WorkerHeartbeatResponse,
     WorkerLeaseRequest,
     WorkerPrincipal,
+    WorkspaceTokenBudgetRead,
+    WorkspaceTokenBudgetUpdate,
 )
 from pentagon.runtime.service import (
     approval_payload_for_run,
@@ -453,6 +456,23 @@ async def create_agent_run(
         await session.rollback()
         raise HTTPException(status_code=409, detail="A run with this idempotency key already exists.") from None
 
+    try:
+        await reserve_run_tokens(
+            session,
+            organisation_id=context.organisation_id,
+            workspace_id=context.workspace_id,
+            run_id=run.id,
+            payload_size_bytes=payload_size,
+            max_attempts=run.max_attempts,
+        )
+    except TokenBudgetExceeded as error:
+        await session.rollback()
+        raise HTTPException(
+            status_code=429,
+            detail="The workspace monthly token budget is exhausted or fully reserved.",
+            headers={"Retry-After": str(error.retry_after_seconds)},
+        ) from None
+
     approval_action_payload = {
         "run_id": str(run.id),
         "task_id": str(task.id),
@@ -623,6 +643,7 @@ async def cancel_agent_run(
     if run.status in {"awaiting_approval", "queued"}:
         run.status = "cancelled"
         run.completed_at = datetime.now(UTC)
+        await settle_run_tokens(session, run_id=run.id, attempt_count=run.attempt_count, release=run.attempt_count == 0)
         if run.status == "cancelled" and run.approval_request_id is not None:
             approval = await session.scalar(
                 select(ApprovalRequest)
@@ -683,7 +704,12 @@ async def claim_agent_run(
     )
     for stale in stale_runs:
         _clear_lease(stale)
-        if stale.attempt_count < stale.max_attempts and stale.hard_deadline_at > now:
+        if stale.cancel_requested_at is not None:
+            stale.status = "cancelled"
+            stale.completed_at = now
+            await settle_run_tokens(session, run_id=stale.id, attempt_count=stale.attempt_count)
+            event = "agent_run.cancelled_after_lease_expiry"
+        elif stale.attempt_count < stale.max_attempts and stale.hard_deadline_at > now:
             stale.status = "queued"
             stale.next_attempt_at = now + timedelta(seconds=5)
             event = "agent_run.lease_expired_requeued"
@@ -692,6 +718,7 @@ async def claim_agent_run(
             stale.completed_at = now
             stale.last_error_code = "lease_expired"
             stale.last_error_message = "The worker lease expired and the retry budget is exhausted."
+            await settle_run_tokens(session, run_id=stale.id, attempt_count=stale.attempt_count)
             event = "agent_run.lease_expired_failed"
         await record_run_event(
             session,
@@ -725,6 +752,7 @@ async def claim_agent_run(
         run.completed_at = now
         run.last_error_code = reason
         run.last_error_message = "The approval, policy, task or agent eligibility check failed before claim."
+        await settle_run_tokens(session, run_id=run.id, attempt_count=run.attempt_count)
         await record_run_event(
             session,
             run,
@@ -827,6 +855,7 @@ async def heartbeat_agent_run(
         run.status = "cancelled"
         run.completed_at = now
         _clear_lease(run)
+        await settle_run_tokens(session, run_id=run.id, attempt_count=run.attempt_count)
         await record_run_event(
             session, run, event_type="agent_run.cancelled_by_worker",
             worker_credential_id=principal.credential_id,
@@ -843,6 +872,7 @@ async def heartbeat_agent_run(
         run.completed_at = now
         run.last_error_code = reason
         _clear_lease(run)
+        await settle_run_tokens(session, run_id=run.id, attempt_count=run.attempt_count)
         await record_run_event(
             session, run, event_type="agent_run.heartbeat_authority_lost",
             worker_credential_id=principal.credential_id,
@@ -885,6 +915,7 @@ async def complete_agent_run(
         run.status = "cancelled"
         run.completed_at = now
         _clear_lease(run)
+        await settle_run_tokens(session, run_id=run.id, attempt_count=run.attempt_count)
         await record_run_event(
             session, run, event_type="agent_run.cancelled_before_completion",
             worker_credential_id=principal.credential_id,
@@ -897,6 +928,7 @@ async def complete_agent_run(
             run.completed_at = now
             run.last_error_code = reason
             _clear_lease(run)
+            await settle_run_tokens(session, run_id=run.id, attempt_count=run.attempt_count)
             await record_run_event(
                 session, run, event_type="agent_run.completion_denied",
                 worker_credential_id=principal.credential_id,
@@ -951,6 +983,12 @@ async def complete_agent_run(
                     source="worker_reported",
                 )
             )
+            await settle_run_tokens(
+                session,
+                run_id=run.id,
+                attempt_count=run.attempt_count,
+                actual_tokens=usage["prompt_tokens"] + usage["completion_tokens"],
+            )
             run.status = "succeeded"
             run.output_payload = payload.output_payload
             run.completed_at = now
@@ -982,6 +1020,7 @@ async def fail_agent_run(
         run.status = "cancelled"
         run.completed_at = now
         run.last_error_code = "cancelled" if run.cancel_requested_at is not None else reason
+        await settle_run_tokens(session, run_id=run.id, attempt_count=run.attempt_count)
         event_type = "agent_run.cancelled_after_failure"
     elif payload.retryable and run.attempt_count < run.max_attempts and run.hard_deadline_at > now:
         delay_seconds = min(300, 5 * (2 ** max(0, run.attempt_count - 1)))
@@ -995,6 +1034,7 @@ async def fail_agent_run(
         run.completed_at = now
         run.last_error_code = payload.error_code
         run.last_error_message = _sanitize_error_message(payload.message)
+        await settle_run_tokens(session, run_id=run.id, attempt_count=run.attempt_count)
         event_type = "agent_run.failed"
     await record_run_event(
         session,
@@ -1012,3 +1052,31 @@ async def fail_agent_run(
     await session.refresh(run)
     await session.commit()
     return run
+
+
+@router.get("/runtime/budget", response_model=WorkspaceTokenBudgetRead)
+async def read_workspace_token_budget(
+    context: RequestContext = Depends(require_permission("agent.run.read")),
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, object]:
+    result = await get_workspace_budget(session, context.organisation_id, context.workspace_id)
+    await session.commit()
+    return result
+
+
+@router.put("/runtime/budget", response_model=WorkspaceTokenBudgetRead)
+async def write_workspace_token_budget(
+    payload: WorkspaceTokenBudgetUpdate,
+    context: RequestContext = Depends(require_permission("agent.run.worker_manage")),
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, object]:
+    try:
+        result = await update_workspace_budget(
+            session, context.organisation_id, context.workspace_id,
+            enabled=payload.enabled, monthly_limit_tokens=payload.monthly_limit_tokens,
+        )
+    except ValueError as error:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail=str(error)) from None
+    await session.commit()
+    return result

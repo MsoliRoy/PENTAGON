@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { Icon } from "@/components/icon";
+import { TokenBudgetManager } from "@/components/token-budget-manager";
 import type {
   ActiveContext,
   Agent,
@@ -297,6 +298,7 @@ export function RuntimeOperations() {
         </div>
       </div>
       {error ? <div className="inline-error" role="alert">{error}</div> : null}
+      {canReadRuns ? <TokenBudgetManager canManage={canManageWorkers} /> : null}
 
       {canAssignTasks ? (
         <form className="runtime-form" onSubmit={assignTask}>

@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pentagon.governance.approval_models import ApprovalRequest
+from pentagon.runtime.budget_service import settle_run_tokens
 from pentagon.runtime.models import AgentRun, AgentRunEvent
 
 
@@ -102,6 +103,7 @@ async def sync_run_for_approval(
         if run.status in {"awaiting_approval", "queued"}:
             run.status = "cancelled"
             run.completed_at = now
+            await settle_run_tokens(session, run_id=run.id, attempt_count=run.attempt_count, release=run.attempt_count == 0, now=now)
             run.worker_credential_id = None
             run.worker_instance_id = None
             run.lease_token_hash = None
