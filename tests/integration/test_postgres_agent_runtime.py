@@ -1,3 +1,4 @@
+import json
 import os
 from uuid import uuid4
 
@@ -211,15 +212,16 @@ async def test_agent_run_requires_approval_and_uses_scoped_worker_lease() -> Non
                 "idempotency_key": f"ci-run-{suffix}",
                 "input_payload": {"objective": "Prepare a concise intelligence note."},
             }
+            non_json_run_payload = {
+                "task_id": str(task_id),
+                "agent_id": str(agent_id),
+                "idempotency_key": f"ci-nan-{suffix}",
+                "input_payload": {"score": float("nan")},
+            }
             non_json_run = await client.post(
                 "/api/v1/runtime/runs",
-                headers=requester_headers,
-                json={
-                    "task_id": str(task_id),
-                    "agent_id": str(agent_id),
-                    "idempotency_key": f"ci-nan-{suffix}",
-                    "input_payload": {"score": float("nan")},
-                },
+                headers={**requester_headers, "Content-Type": "application/json"},
+                content=json.dumps(non_json_run_payload, allow_nan=True),
             )
             assert non_json_run.status_code == 422
 
