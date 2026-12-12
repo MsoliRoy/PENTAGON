@@ -1,0 +1,138 @@
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+RunStatus = Literal[
+    "awaiting_approval", "queued", "claimed", "running",
+    "succeeded", "failed", "cancelled",
+]
+
+
+class AgentRunCreate(BaseModel):
+    task_id: UUID
+    agent_id: UUID
+    idempotency_key: str = Field(min_length=8, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
+    input_payload: dict[str, object] = Field(default_factory=dict)
+
+    @field_validator("input_payload")
+    @classmethod
+    def validate_payload(cls, value: dict[str, object]) -> dict[str, object]:
+        forbidden = {"password", "secret", "token", "api_key", "private_key", "credential"}
+
+        def inspect(item: object) -> None:
+            if isinstance(item, dict):
+                for key, nested in item.items():
+                    if str(key).lower().replace("-", "_") in forbidden:
+                        raise ValueError("Run payloads must not contain credentials or secrets.")
+                    inspect(nested)
+            elif isinstance(item, list):
+                for nested in item:
+                    inspect(nested)
+
+        inspect(value)
+        return value
+
+
+class AgentRunRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    organisation_id: UUID
+    workspace_id: UUID
+    task_id: UUID
+    agent_id: UUID
+    requested_by: UUID
+    approval_request_id: UUID | None
+    idempotency_key: str
+    status: RunStatus
+    input_payload: dict[str, object]
+    input_hash: str
+    output_payload: dict[str, object] | None
+    attempt_count: int
+    max_attempts: int
+    max_runtime_seconds: int
+    next_attempt_at: datetime | None
+    hard_deadline_at: datetime
+    worker_instance_id: str | None
+    lease_expires_at: datetime | None
+    heartbeat_at: datetime | None
+    cancel_requested_at: datetime | None
+    last_error_code: str | None
+    last_error_message: str | None
+    started_at: datetime | None
+    completed_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class WorkerCredentialCreate(BaseModel):
+    name: str = Field(min_length=3, max_length=120)
+
+
+class WorkerCredentialRead(BaseModel):
+    id: UUID
+    name: str
+    is_active: bool
+    last_used_at: datetime | None
+    created_at: datetime
+
+
+class WorkerCredentialCreated(WorkerCredentialRead):
+    token: str
+
+
+class WorkerCredentialUpdate(BaseModel):
+    is_active: bool
+
+
+class WorkerPrincipal(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    credential_id: UUID
+    organisation_id: UUID
+    workspace_id: UUID
+
+
+class WorkerClaimRequest(BaseModel):
+    worker_instance_id: str = Field(min_length=3, max_length=120, pattern=r"^[A-Za-z0-9._:-]+$")
+    lease_seconds: int = Field(default=60, ge=15, le=300)
+
+
+class WorkerClaimedRun(BaseModel):
+    id: UUID
+    task_id: UUID
+    agent_id: UUID
+    approval_request_id: UUID
+    input_payload: dict[str, object]
+    input_hash: str
+    attempt: int
+    max_attempts: int
+    lease_token: str
+    lease_expires_at: datetime
+    hard_deadline_at: datetime
+    tool_grants: list[str] = Field(default_factory=list)
+
+
+class WorkerClaimResponse(BaseModel):
+    run: WorkerClaimedRun | None
+
+
+class WorkerLeaseRequest(BaseModel):
+    worker_instance_id: str = Field(min_length=3, max_length=120, pattern=r"^[A-Za-z0-9._:-]+$")
+    lease_token: str = Field(min_length=32, max_length=256)
+
+
+class WorkerHeartbeatResponse(BaseModel):
+    run_id: UUID
+    lease_expires_at: datetime
+    cancel_requested: bool
+
+
+class WorkerCompleteRequest(WorkerLeaseRequest):
+    output_payload: dict[str, object] = Field(default_factory=dict)
+
+
+class WorkerFailRequest(WorkerLeaseRequest):
+    error_code: str = Field(min_length=2, max_length=80, pattern=r"^[a-zA-Z0-9_.-]+$")
+    message: str = Field(min_length=2, max_length=1000)
+    retryable: bool = False
