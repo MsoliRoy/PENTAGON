@@ -127,6 +127,56 @@ async def test_postgres_http_authentication_and_workspace_scope() -> None:
             assert me.status_code == 200
             assert me.json()["id"] == str(user_a)
 
+            reauth = await client.post(
+                "/api/v1/auth/reauth",
+                headers=headers,
+                json={"password": password},
+            )
+            assert reauth.status_code == 200
+            assert reauth.json() == {"reauthenticated": True}
+
+            passkeys = await client.get("/api/v1/auth/passkeys", headers=headers)
+            assert passkeys.status_code == 200
+            assert passkeys.json() == []
+
+            registration = await client.post(
+                "/api/v1/auth/passkeys/registration/options",
+                headers=headers,
+                json={},
+            )
+            assert registration.status_code == 200
+            registration_options = registration.json()
+            assert registration_options["challenge_id"]
+            assert registration_options["public_key"]["challenge"]
+
+            invalid_registration = await client.post(
+                "/api/v1/auth/passkeys/registration/verify",
+                headers=headers,
+                json={
+                    "challenge_id": registration_options["challenge_id"],
+                    "credential": {},
+                    "name": "Test passkey",
+                },
+            )
+            assert invalid_registration.status_code == 400
+            replayed_registration = await client.post(
+                "/api/v1/auth/passkeys/registration/verify",
+                headers=headers,
+                json={
+                    "challenge_id": registration_options["challenge_id"],
+                    "credential": {},
+                    "name": "Test passkey",
+                },
+            )
+            assert replayed_registration.status_code == 400
+
+            no_passkey_step_up = await client.post(
+                "/api/v1/auth/passkeys/authentication/options",
+                headers=headers,
+                json={},
+            )
+            assert no_passkey_step_up.status_code == 409
+
             organisations = await client.get("/api/v1/organisations", headers=headers)
             assert organisations.status_code == 200
             assert [item["id"] for item in organisations.json()] == [str(org_a)]

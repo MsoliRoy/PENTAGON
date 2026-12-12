@@ -112,7 +112,7 @@ async function forward(request: Request, context: RouteContext): Promise<NextRes
   }
 
   const target = `${apiBaseUrl()}/api/v1/auth/${route}`;
-  const body = method === "GET" || method === "HEAD" ? undefined : await request.text();
+  const body = method === "GET" ? undefined : await request.text();
   const send = (token: string) =>
     fetch(target, {
       method,
