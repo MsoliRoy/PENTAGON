@@ -45,6 +45,7 @@ async def test_ollama_provider_requests_json_without_tools_and_redacts_secrets()
     assert body["model"] == "test-model"
     assert body["format"] == "json"
     assert body["stream"] is False
+    assert body["options"]["num_predict"] == 1024
     assert "tools" not in body
     assert output["summary"] == "A safe summary."
     assert output["provider"] == "ollama"
