@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from uuid import UUID
 
 import jwt
@@ -8,8 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from pentagon.core.database import get_session
 from pentagon.core.request_context import RequestContext
-from pentagon.core.security import decode_access_token
-from pentagon.identity.models import OrganisationMembership, User, Workspace, WorkspaceMembership
+from pentagon.core.security import decode_access_token_claims
+from pentagon.identity.models import (
+    AuthSession,
+    OrganisationMembership,
+    User,
+    Workspace,
+    WorkspaceMembership,
+)
 from pentagon.identity.permissions import has_permission, permissions_for_roles
 
 _bearer = HTTPBearer(auto_error=False)
@@ -34,7 +41,7 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     try:
-        user_id = decode_access_token(credentials.credentials)
+        user_id, session_id = decode_access_token_claims(credentials.credentials)
     except (jwt.InvalidTokenError, ValueError, TypeError):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -43,6 +50,21 @@ async def get_current_user(
         ) from None
 
     await _set_user_scope(session, user_id)
+    active_session = await session.scalar(
+        select(AuthSession).where(
+            AuthSession.id == session_id,
+            AuthSession.user_id == user_id,
+            AuthSession.revoked_at.is_(None),
+            AuthSession.expires_at > datetime.now(UTC),
+        )
+    )
+    if active_session is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session is expired or has been revoked.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     user = await session.get(User, user_id)
     if user is None or not user.is_active:
         raise HTTPException(
