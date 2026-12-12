@@ -31,7 +31,7 @@ jobs:
       JWT_SECRET_KEY: test-secret-for-ci-only-minimum-32-characters
       JWT_ISSUER: pentagon
       JWT_AUDIENCE: pentagon-api
-      DATABASE_URL: postgresql+asyncpg://pentagon_migrator:test-migrator-password@localhost:5432/pentagon
+      DATABASE_URL: postgresql+asyncpg://pentagon_app:test-app-password@localhost:5432/pentagon
       MIGRATION_DATABASE_URL: postgresql+asyncpg://pentagon_migrator:test-migrator-password@localhost:5432/pentagon
       PENTAGON_TEST_APP_DATABASE_URL: postgresql+asyncpg://pentagon_app:test-app-password@localhost:5432/pentagon
     steps:
