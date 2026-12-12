@@ -10,6 +10,8 @@ Production refuses to start when any of the following is true:
 - The API database URL does not use PostgreSQL, the pentagon_app role, a unique non-placeholder password, or a non-loopback host.
 - Migrations do not use MIGRATION_DATABASE_URL with the distinct pentagon_migrator role and a separate unique password.
 - The access token lifetime exceeds 30 minutes.
+- WebAuthn does not use an HTTPS origin whose hostname is the configured relying-party ID or one of its subdomains.
+- Sensitive governance actions are not configured to require recent MFA.
 
 The application runtime and migration credentials must remain separate. Never reuse the migration credential in the API container.
 
@@ -24,6 +26,10 @@ Use an approved secret manager or protected deployment environment to provide th
 - JWT_ISSUER=pentagon
 - JWT_AUDIENCE=pentagon-api
 - ACCESS_TOKEN_MINUTES=20
+- WEBAUTHN_RP_ID: the production domain (for example, `pentagon.example.com`).
+- WEBAUTHN_RP_NAME=PENTAGON
+- WEBAUTHN_ORIGIN: the exact HTTPS command-centre origin (for example, `https://pentagon.example.com`).
+- REQUIRE_MFA_FOR_SENSITIVE_ACTIONS=true
 
 For a single-host deployment using a protected local env file, restrict it to the deployment account with chmod 600. Generate independent random values using an operating-system cryptographic random generator. Use URL-safe hexadecimal values for database passwords to avoid connection-string escaping ambiguity.
 
