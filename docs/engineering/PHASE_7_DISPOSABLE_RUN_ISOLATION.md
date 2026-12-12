@@ -44,7 +44,7 @@ The provider request timeout and token ceiling remain independently configurable
 
 ## Verification
 
-Unit tests validate the child process resource limits, no-new-privileges, absence of worker/API credentials in the child environment, temporary-directory cleanup, bounded output and process termination on cancellation.
+Unit tests validate the child process resource limits, no-new-privileges, absence of worker/API credentials in the child environment, temporary-directory cleanup, bounded output and process termination on cancellation. A subprocess smoke test exercises the production one-shot child module end-to-end against a local mock Ollama HTTP endpoint, including output and provider-usage extraction.
 
 The PostgreSQL control-plane integration tests continue to validate approval, lease ownership, run events, cancellation and credential revocation. The regular CI pipeline also builds the API image and starts the default API/web Compose stack.
 
