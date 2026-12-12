@@ -45,8 +45,10 @@ The database volume must be included in an encrypted, off-host backup regime. Th
 
 ## Advisory worker
 
-The worker remains opt-in and has no external side-effect tools. Only enable the worker profile after creating a workspace-scoped worker credential, placing it in a protected secret source, and verifying that the configured Ollama endpoint is private and reachable from the worker container.
+The worker remains opt-in and has no external side-effect tools. Each approved model operation runs in a fresh, resource-limited child process with no inherited worker credential or control-plane API URL. The parent worker remains a long-lived supervisor and is attached to the internal worker network; the child shares that container's network namespace. This is process-level containment for the fixed advisory provider, not an OCI/VM-grade hostile-code sandbox.
+
+Only enable the worker profile after creating a workspace-scoped worker credential, placing it in a protected secret source, and verifying that the configured Ollama endpoint is private and reachable from the worker container. The current deployment still requires enforceable destination-level egress controls before any broader tool or code execution is introduced.
 
 ## Release disposition
 
-This change closes the unsafe development-environment override and adds production configuration validation. It does not by itself close session rotation/MFA, rate limiting, ephemeral per-run isolation, egress allowlisting, budget enforcement, backup recovery testing, monitoring, penetration testing or independent production acceptance. PENTAGON remains **not production-ready**.
+This change closes the unsafe development-environment override and adds production configuration validation. Per-run process containment is now implemented for the fixed advisory operation. Production is still blocked on OCI/VM-grade isolation for future untrusted code/tool workloads, destination-level egress allowlisting, MFA/step-up, rate limiting, enforceable budgets, backup recovery testing, monitoring, penetration testing and independent production acceptance. PENTAGON remains **not production-ready**.
