@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pentagon.core.database import get_session
@@ -33,14 +33,45 @@ async def issue_token(
     session: AsyncSession = Depends(get_session),
 ) -> TokenResponse:
     email = payload.email.strip().lower()
-    user = await session.scalar(select(User).where(User.email == email))
-    if user is None or not user.is_active or not verify_password(payload.password, user.password_hash):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password.",
-            headers={"WWW-Authenticate": "Bearer"},
+
+    if session.get_bind().dialect.name == "postgresql":
+        # This SECURITY DEFINER function exposes only the one credential record
+        # needed for authentication; ordinary users-table reads remain RLS-scoped.
+        result = await session.execute(
+            text(
+                "SELECT id, email, display_name, password_hash, is_active "
+                "FROM public.authenticate_user(:email)"
+            ),
+            {"email": email},
         )
-    token, expires_in = create_access_token(user.id)
+        user = result.mappings().one_or_none()
+        if (
+            user is None
+            or not user["is_active"]
+            or not verify_password(payload.password, user["password_hash"])
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid email or password.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        user_id = UUID(str(user["id"]))
+    else:
+        # SQLite fallback is used only in the fast API test suite.
+        user = await session.scalar(select(User).where(User.email == email))
+        if (
+            user is None
+            or not user.is_active
+            or not verify_password(payload.password, user.password_hash)
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid email or password.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        user_id = user.id
+
+    token, expires_in = create_access_token(user_id)
     return TokenResponse(access_token=token, expires_in=expires_in)
 
 
