@@ -6,7 +6,7 @@ Revises: 0010_auth_login_throttling
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0011_recovery_and_session_devices"
+revision = "0011_recovery_sessions"
 down_revision = "0010_auth_login_throttling"
 branch_labels = None
 depends_on = None
