@@ -17,6 +17,7 @@ from pentagon.executor.settings import ExecutorSettings
 _MAX_INPUT_BYTES = 40 * 1024
 _MAX_OUTPUT_BYTES = 28 * 1024
 _TERMINATE_GRACE_SECONDS = 2
+_LIBC = ctypes.CDLL(None, use_errno=True)
 
 
 def protect_worker_process() -> None:
@@ -24,9 +25,8 @@ def protect_worker_process() -> None:
     if not sys.platform.startswith("linux"):
         raise RuntimeError("The restricted worker process boundary requires Linux.")
 
-    libc = ctypes.CDLL(None, use_errno=True)
     # PR_SET_DUMPABLE=4. A failure must stop the worker rather than weaken isolation.
-    if libc.prctl(ctypes.c_int(4), ctypes.c_ulong(0), 0, 0, 0) != 0:
+    if _LIBC.prctl(ctypes.c_int(4), ctypes.c_ulong(0), 0, 0, 0) != 0:
         error_number = ctypes.get_errno()
         raise OSError(error_number, "Unable to disable worker process inspection.")
 
@@ -53,9 +53,8 @@ def _apply_child_limits(
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     os.umask(0o077)
 
-    libc = ctypes.CDLL(None, use_errno=True)
     # PR_SET_NO_NEW_PRIVS=38. The child cannot gain privileges through exec.
-    if libc.prctl(ctypes.c_int(38), ctypes.c_ulong(1), 0, 0, 0) != 0:
+    if _LIBC.prctl(ctypes.c_int(38), ctypes.c_ulong(1), 0, 0, 0) != 0:
         error_number = ctypes.get_errno()
         raise OSError(error_number, "Unable to set no-new-privileges for run process.")
 
@@ -170,7 +169,7 @@ class DisposableRunExecutor:
                 if process is not None:
                     await asyncio.shield(_terminate_process_group(process))
                 raise
-            except (OSError, ValueError, RuntimeError):
+            except Exception:
                 if process is not None:
                     await _terminate_process_group(process)
                 raise ProviderError("sandbox_unavailable", False) from None
