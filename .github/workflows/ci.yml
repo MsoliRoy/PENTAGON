@@ -59,3 +59,22 @@ jobs:
         run: ruff check .
       - name: Test
         run: pytest -q
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+      - name: Build API image
+        run: docker build --file apps/api/Dockerfile --tag pentagon-api:ci .
+      - name: Start isolated Compose stack
+        run: docker compose up --build --detach
+      - name: Verify API readiness
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/health/ready; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs --no-color
+          exit 1
+      - name: Stop isolated Compose stack
+        if: always()
+        run: docker compose down --volumes
