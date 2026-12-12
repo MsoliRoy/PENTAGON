@@ -63,38 +63,29 @@ The repository was empty when the implementation began: no application source, m
 - Worker claim/lease/heartbeat/start/complete/fail/cancel routes are implemented with per-run authority revalidation, bounded attempts, deadlines and append-only run events.
 - Agent Workforce UI supports task assignment, run admission, run-event inspection, cancellation and owner-only one-time worker credential display/revocation.
 - Worker input/output payloads reject credential-like keys; worker failure messages are redacted before persistence.
-- No worker process, LLM/provider invocation, shell, tool or external integration execution is deployed.
+### Phase 6 restricted advisory worker
 
-### Advisory executor
-
-- Optional worker service under the Compose worker profile.
-- Separate internal worker network; no database network attachment, Docker socket, shell tool API or external integration routes.
-- Non-root container process, read-only root filesystem, no-new-privileges, all Linux capabilities dropped, bounded PIDs, memory and CPU.
-- Ollama /api/chat adapter with JSON mode and no tool definitions; strict output schema and credential-text redaction.
-- Worker renews leases, observes cancellation and reports structured results to the control plane.
-- This is one long-lived service container, not a disposable per-run sandbox; model output is advisory and does not imply an external action occurred.
-
-### Advisory worker and provider adapters
-
-- An opt-in Python worker polls only approved runs and uses the authenticated lease/heartbeat protocol.
-- Ollama and OpenAI-compatible providers are supported through a text-only adapter. Provider keys remain in the worker environment.
-- Provider requests never include tool definitions; no shell, browser or external integrations are available.
-- Run results include bounded advisory text, usage counts and latency. Workspace-scoped append-only model usage records are persisted once per completed run. This is reported telemetry, not invoice-grade cost accounting. Tasks are not auto-completed.
-- Worker Compose profile uses a non-root user, read-only filesystem, no Linux capabilities, no-new-privileges and memory/CPU/process limits.
-- Mock-transport tests validate provider responses, URL restrictions and retry classification.
+- Optional Python worker is defined in the root Compose worker profile and is not started by the default stack.
+- Worker authenticates with a workspace-scoped credential and claims only runs independently authorised by the API.
+- Ollama /api/chat is the only model provider implemented in this phase. Requests use JSON response mode and contain no tool definitions.
+- Output is schema-validated, credential-shaped strings are redacted, and UTF-8/JSON output is capped below the API's 32 KiB run-result limit.
+- Worker heartbeats its lease, stops on cancellation or lease loss, and reports bounded retryable provider failures.
+- Completion includes provider/model identifiers, Ollama prompt/completion token counts and inference latency. One append-only workspace usage event is persisted per successful run; this is worker-reported telemetry, not invoice-grade billing.
+- The worker is attached to a dedicated internal network shared with the API, not to the database or web network. It has no published port or Docker socket; its container runs non-root, read-only, no-new-privileges, with all Linux capabilities dropped and bounded CPU, memory and process count.
+- It is one long-lived restricted container, not a disposable per-run sandbox. No shell, browser, tool calling or external side effects are enabled.
 
 ## 3. Verification
 
 The CI workflow uses PostgreSQL 17 and covers:
 
-- Alembic migration validation through the current Phase 5 schema.
+- Alembic migration validation through the current Phase 6 model-usage schema (revision 0006).
 - Ruff linting.
 - Unit and PostgreSQL-backed HTTP integration tests.
 - Frontend TypeScript type-check and production build.
 - API and command-centre container builds.
 - Isolated Docker Compose startup and API/web health checks.
 
-The Phase 1–4 backend and approval workflow have passed the pipeline on the current implementation history. The server-side BFF routes and the first connected module implementation have also passed their respective CI runs. Final acceptance of the latest UI/context-gating commit is subject to the active branch CI checks.
+CI run #179 completed successfully on the implementation branch: Ruff passed, all 21 backend unit and PostgreSQL integration tests passed, and the web TypeScript check and production build passed. The full workflow also built the API/web containers and exercised the local Compose health checks. Subsequent documentation and runtime-operations presentation commits have their own CI runs in progress and are not counted as verified until those runs complete.
 
 ## 4. Security and operating boundaries
 
@@ -103,23 +94,23 @@ The Phase 1–4 backend and approval workflow have passed the pipeline on the cu
 3. Session credentials are HTTP-only and forwarded only by server-side code.
 4. Agent registry activation does not create a worker or grant tools.
 5. Missing policy denies an action. Approval status is never treated as a command to execute.
-6. The eventual worker must revalidate active policy, approval status, expiry, payload digest, tool scope and service identity immediately before side effects.
+6. The advisory worker revalidates active policy, approval status, expiry, payload digest and worker identity at run transitions. It currently has no tool grants or side-effect capability.
 7. Secrets must not be embedded in policy payloads, audit metadata, prompts or agent manifests.
 
 ## 5. Remaining release gates
 
 - Per-run disposable execution isolation, stronger egress allowlisting and enforceable provider/token/cost budgets. The initial advisory worker is a long-lived restricted container, not a per-run sandbox.
 - Tool permission architecture: per-agent/per-run allowlists, approval-gated grant changes and sandbox boundaries.
-- Expanded model gateway: multiple provider adapters, cloud/local routing, budgets, fallback and usage/latency accounting.
+- Expanded model gateway: additional local/cloud provider adapters, routing, provider failover, enforced token/cost budgets and invoice reconciliation. Current Ollama usage telemetry is not a billing ledger.
 - Session lifecycle: refresh-token rotation, revocation, MFA, account recovery and privileged step-up.
 - Operational readiness: secret manager, TLS, rate limiting, monitoring, alerting, backups, restore drills, incident response and deployment controls.
 - Independent security review, threat modelling, penetration testing and production acceptance.
 
 ## 6. Next implementation sequence
 
-1. Validate Phase 6 worker integration and deploy the local Ollama endpoint safely.
-2. Add per-run disposable isolation, provider budgets and model usage accounting.
-3. Add scoped tool integrations and secret handoff behind new approval policies.
+1. Complete live deployment validation for the opt-in Ollama worker and its reachable host model endpoint.
+2. Add per-run disposable isolation, egress allowlisting and enforced provider/token/cost budgets.
+3. Add scoped tool integrations and secret handoff behind separately approved capability grants.
 4. Complete enterprise session, deployment, monitoring and operational hardening before production release.
 
 ## 7. Release disposition
