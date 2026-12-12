@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import sys
 import time
@@ -12,6 +13,72 @@ from pentagon.executor.settings import ExecutorSettings
 
 def make_settings() -> ExecutorSettings:
     return ExecutorSettings(worker_token="ptw_" + ("w" * 48))
+
+
+@pytest.mark.asyncio
+async def test_production_child_module_executes_one_shot_ollama_request() -> None:
+    async def handle_ollama(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            await reader.readline()
+            headers: dict[str, str] = {}
+            while True:
+                line = await reader.readline()
+                if line in {b"\r\n", b"\n", b""}:
+                    break
+                name, separator, value = line.decode("latin-1").partition(":")
+                if separator:
+                    headers[name.strip().lower()] = value.strip()
+
+            request_size = int(headers.get("content-length", "0"))
+            request_body = json.loads(await reader.readexactly(request_size))
+            assert request_body["model"] == "qwen2.5:0.5b"
+            assert "tools" not in request_body
+
+            model_result = {
+                "summary": "Disposable child process completed the advisory request.",
+                "findings": ["The model endpoint was reached from the one-shot process."],
+                "recommendations": ["Keep this worker advisory-only."],
+                "limitations": "",
+            }
+            response_body = json.dumps(
+                {
+                    "message": {"content": json.dumps(model_result)},
+                    "prompt_eval_count": 12,
+                    "eval_count": 15,
+                    "total_duration": 1_230_000,
+                }
+            ).encode("utf-8")
+            writer.write(
+                b"HTTP/1.1 200 OK\r\n"
+                b"Content-Type: application/json\r\n"
+                + f"Content-Length: {len(response_body)}\r\n".encode("ascii")
+                + b"Connection: close\r\n\r\n"
+                + response_body
+            )
+            await writer.drain()
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    server = await asyncio.start_server(handle_ollama, "127.0.0.1", 0)
+    try:
+        address = server.sockets[0].getsockname()
+        settings = make_settings().model_copy(
+            update={"model_base_url": f"http://127.0.0.1:{address[1]}"}
+        )
+        executor = DisposableRunExecutor(settings)
+        async with server:
+            output = await executor.generate(
+                {"instruction": "Prepare a concise, source-aware advisory."}
+            )
+    finally:
+        server.close()
+        await server.wait_closed()
+
+    assert output["summary"] == "Disposable child process completed the advisory request."
+    assert output["provider"] == "ollama"
+    assert output["model"] == "qwen2.5:0.5b"
+    assert output["usage"] == {"prompt_tokens": 12, "completion_tokens": 15}
 
 
 @pytest.mark.asyncio
