@@ -11,8 +11,9 @@ class ExecutorSettings(BaseSettings):
     model_name: str = "qwen2.5:0.5b"
     worker_instance_id: str = "pentagon-advisory-worker-01"
     poll_interval_seconds: int = Field(default=3, ge=1, le=60)
-    heartbeat_interval_seconds: int = Field(default=20, ge=5, le=120)
+    heartbeat_interval_seconds: int = Field(default=20, ge=5, le=30)
     request_timeout_seconds: int = Field(default=120, ge=10, le=600)
+    max_output_tokens: int = Field(default=1024, ge=128, le=4096)
 
     @field_validator("worker_token")
     @classmethod
