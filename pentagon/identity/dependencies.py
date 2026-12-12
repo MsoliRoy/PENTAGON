@@ -15,9 +15,18 @@ from pentagon.identity.models import (
     Workspace,
     WorkspaceMembership,
 )
-from pentagon.identity.permissions import has_permission, permissions_for_roles
+from pentagon.identity.permissions import permissions_for_roles
 
 _bearer = HTTPBearer(auto_error=False)
+
+
+async def _set_user_scope(session: AsyncSession, user_id: UUID) -> None:
+    # SQLite is used for fast unit/integration tests; PostgreSQL enforces RLS.
+    if session.get_bind().dialect.name == "postgresql":
+        await session.execute(
+            text("SELECT set_config('app.user_id', :user_id, true)"),
+            {"user_id": str(user_id)},
+        )
 
 
 async def get_current_user(
@@ -47,12 +56,67 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Set identity before any RLS-protected membership or tenant query.
-    await session.execute(
-        text("SELECT set_config('app.user_id', :user_id, true)"),
-        {"user_id": str(user.id)},
-    )
+    await _set_user_scope(session, user.id)
     return user
+
+
+async def resolve_request_context(
+    current_user: User,
+    session: AsyncSession,
+    organisation_id: UUID,
+    workspace_id: UUID,
+) -> RequestContext:
+    await _set_user_scope(session, current_user.id)
+
+    org_membership = await session.scalar(
+        select(OrganisationMembership).where(
+            OrganisationMembership.organisation_id == organisation_id,
+            OrganisationMembership.user_id == current_user.id,
+            OrganisationMembership.status == "active",
+        )
+    )
+    if org_membership is None:
+        raise HTTPException(status_code=403, detail="Requested workspace is not accessible.")
+
+    workspace_membership = await session.scalar(
+        select(WorkspaceMembership).where(
+            WorkspaceMembership.workspace_id == workspace_id,
+            WorkspaceMembership.user_id == current_user.id,
+            WorkspaceMembership.status == "active",
+        )
+    )
+    workspace = await session.scalar(
+        select(Workspace).where(
+            Workspace.id == workspace_id,
+            Workspace.organisation_id == organisation_id,
+            Workspace.status == "active",
+        )
+    )
+    if workspace_membership is None or workspace is None:
+        raise HTTPException(status_code=403, detail="Requested workspace is not accessible.")
+
+    if session.get_bind().dialect.name == "postgresql":
+        await session.execute(
+            text("SELECT set_config('app.organisation_id', :org_id, true)"),
+            {"org_id": str(organisation_id)},
+        )
+        await session.execute(
+            text("SELECT set_config('app.workspace_id', :workspace_id, true)"),
+            {"workspace_id": str(workspace_id)},
+        )
+
+    roles = {org_membership.role_key, workspace_membership.role_key}
+    if current_user.is_platform_admin:
+        roles.add("platform_admin")
+
+    return RequestContext(
+        user_id=current_user.id,
+        organisation_id=organisation_id,
+        workspace_id=workspace_id,
+        organisation_role=org_membership.role_key,
+        workspace_role=workspace_membership.role_key,
+        permissions=permissions_for_roles(roles),
+    )
 
 
 async def get_request_context(
@@ -70,64 +134,9 @@ async def get_request_context(
         org_id = UUID(organisation_id)
         ws_id = UUID(workspace_id)
     except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid organisation or workspace identifier.") from None
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid organisation or workspace identifier.",
+        ) from None
 
-    org_membership = await session.scalar(
-        select(OrganisationMembership).where(
-            OrganisationMembership.organisation_id == org_id,
-            OrganisationMembership.user_id == current_user.id,
-            OrganisationMembership.status == "active",
-        )
-    )
-    if org_membership is None:
-        raise HTTPException(status_code=403, detail="Requested workspace is not accessible.")
-
-    workspace_membership = await session.scalar(
-        select(WorkspaceMembership).where(
-            WorkspaceMembership.workspace_id == ws_id,
-            WorkspaceMembership.user_id == current_user.id,
-            WorkspaceMembership.status == "active",
-        )
-    )
-    workspace = await session.scalar(
-        select(Workspace).where(
-            Workspace.id == ws_id,
-            Workspace.organisation_id == org_id,
-            Workspace.status == "active",
-        )
-    )
-    if workspace_membership is None or workspace is None:
-        raise HTTPException(status_code=403, detail="Requested workspace is not accessible.")
-
-    await session.execute(
-        text("SELECT set_config('app.organisation_id', :org_id, true)"),
-        {"org_id": str(org_id)},
-    )
-    await session.execute(
-        text("SELECT set_config('app.workspace_id', :workspace_id, true)"),
-        {"workspace_id": str(ws_id)},
-    )
-
-    roles = {org_membership.role_key, workspace_membership.role_key}
-    if current_user.is_platform_admin:
-        roles.add("platform_admin")
-
-    return RequestContext(
-        user_id=current_user.id,
-        organisation_id=org_id,
-        workspace_id=ws_id,
-        organisation_role=org_membership.role_key,
-        workspace_role=workspace_membership.role_key,
-        permissions=permissions_for_roles(roles),
-    )
-
-
-def require_permission(permission: str):
-    async def dependency(
-        context: RequestContext = Depends(get_request_context),
-    ) -> RequestContext:
-        if not has_permission(context.permissions, permission):
-            raise HTTPException(status_code=403, detail="Permission denied.")
-        return context
-
-    return dependency
+    return await resolve_request_context(current_user, session, org_id, ws_id)
