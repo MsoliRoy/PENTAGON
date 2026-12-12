@@ -47,6 +47,10 @@ services:
       JWT_AUDIENCE: ${JWT_AUDIENCE:-pentagon-api}
       ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-30}
       REFRESH_TOKEN_DAYS: ${REFRESH_TOKEN_DAYS:-30}
+      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-localhost}
+      WEBAUTHN_RP_NAME: ${WEBAUTHN_RP_NAME:-PENTAGON}
+      WEBAUTHN_ORIGIN: ${WEBAUTHN_ORIGIN:-http://localhost:3000}
+      REQUIRE_MFA_FOR_SENSITIVE_ACTIONS: ${REQUIRE_MFA_FOR_SENSITIVE_ACTIONS:-false}
     depends_on:
       db:
         condition: service_healthy
