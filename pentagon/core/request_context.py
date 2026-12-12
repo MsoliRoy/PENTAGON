@@ -1,6 +1,6 @@
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class RequestContext(BaseModel):
@@ -11,5 +11,5 @@ class RequestContext(BaseModel):
     workspace_id: UUID
     organisation_role: str
     workspace_role: str
-    correlation_id: UUID = uuid4()
+    correlation_id: UUID = Field(default_factory=uuid4)
     permissions: frozenset[str]
