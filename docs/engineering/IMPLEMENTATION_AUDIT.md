@@ -74,6 +74,15 @@ The repository was empty when the implementation began: no application source, m
 - Worker renews leases, observes cancellation and reports structured results to the control plane.
 - This is one long-lived service container, not a disposable per-run sandbox; model output is advisory and does not imply an external action occurred.
 
+### Advisory worker and provider adapters
+
+- An opt-in Python worker polls only approved runs and uses the authenticated lease/heartbeat protocol.
+- Ollama and OpenAI-compatible providers are supported through a text-only adapter. Provider keys remain in the worker environment.
+- Provider requests never include tool definitions; no shell, browser or external integrations are available.
+- Run results include bounded advisory text, usage counts and latency. Tasks are not auto-completed.
+- Worker Compose profile uses a non-root user, read-only filesystem, no Linux capabilities, no-new-privileges and memory/CPU/process limits.
+- Mock-transport tests validate provider responses, URL restrictions and retry classification.
+
 ## 3. Verification
 
 The CI workflow uses PostgreSQL 17 and covers:
@@ -115,4 +124,4 @@ The Phase 1–4 backend and approval workflow have passed the pipeline on the cu
 
 ## 7. Release disposition
 
-**Not production-ready.** The delivered work is a verified foundation and governed workflow layer. No live autonomous worker or unrestricted tool execution is enabled.
+**Not production-ready.** The delivered work includes a restricted text-only advisory worker that is opt-in and not started by the default stack. No unrestricted tool execution or external side-effect capability is enabled.

@@ -2,7 +2,7 @@
 
 ## Scope
 
-Phase 5 adds durable run requests and a tenant-scoped worker lease protocol. It does not install a worker process, invoke an LLM provider or execute tools. The API provides the control plane required by a separately isolated worker adapter.
+Phase 5 adds durable run requests and a tenant-scoped worker lease protocol. It provides the API control plane and lease protocol. A separate opt-in text-only advisory worker and provider adapter are now delivered in Phase 6; this remains distinct from a general-purpose tool-using autonomous agent.
 
 ## Run admission
 

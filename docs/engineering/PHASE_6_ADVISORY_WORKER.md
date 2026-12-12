@@ -1,60 +1,66 @@
-# Phase 6 — Restricted Advisory Worker
+# Phase 6 — Advisory Worker and Model Provider Adapters
 
-## Purpose
+## Delivery
 
-Phase 6 connects the approved run/lease control plane to a local Ollama model for structured advisory work. It is the first worker process, not an unrestricted autonomous agent runtime.
+Phase 6 adds an opt-in worker process that turns an approved control-plane run into a bounded text-only advisory result. The process is separate from the API and web services and is not started by the default Compose profile.
 
-## Deployment boundary
+The worker:
+1. Authenticates to the PENTAGON API using a workspace-scoped one-time credential.
+2. Claims only a run that the API has independently revalidated against approval, policy, task assignment, agent state, payload digest and hard deadline.
+3. Starts the run and maintains the lease with periodic heartbeats.
+4. Sends only the approved run input to one configured text-generation provider.
+5. Stops generation on cancellation or lease loss.
+6. Submits a bounded written result, provider/model identifiers, token usage and latency.
+7. Reports retriable provider failures through the run state machine.
 
-- The service starts only when the Docker Compose worker profile is explicitly enabled.
-- The worker uses a workspace-scoped, owner-created worker credential. The token is supplied through the deployment environment and is never committed to source control.
-- The worker is attached only to the dedicated internal worker network shared with the API. It is not attached to the PostgreSQL network, has no published port, and receives no Docker socket.
-- The container runs as the non-root API image user with a read-only root filesystem, a no-exec temporary filesystem, all Linux capabilities dropped, no-new-privileges, and bounded CPU, memory and process count.
-- The service is long-lived and requests one run at a time. It is not yet an ephemeral container per run.
-- The configured Ollama endpoint is reachable through the Docker host gateway by default. Keep the Ollama listener private to the host or explicitly firewall it; do not publish it to the public internet.
+## Supported providers
 
-## Execution contract
+### Local Ollama
 
-1. The worker claims only a queued run through the tenant-scoped worker credential.
-2. It starts the run using the returned lease token and worker instance identifier.
-3. It sends the run input to Ollama's /api/chat endpoint in JSON response mode. No tool definitions are sent.
-4. The prompt explicitly treats task input as untrusted data and disallows claims of tool, shell, network or external action use.
-5. The response must validate against a strict schema: summary, findings, recommendations and limitations.
-6. The worker heartbeats its lease while inference runs. Cancellation, loss of lease or deadline stops the model task.
-7. It reports a structured advisory result or a bounded, sanitised failure to the control plane.
+- `PENTAGON_MODEL_PROVIDER=ollama`
+- `PENTAGON_OLLAMA_BASE_URL=http://host.docker.internal:11434`
+- `PENTAGON_OLLAMA_MODEL=qwen2.5:0.5b` (default)
 
-## Non-capabilities
+Local HTTP is allowed only for explicitly local endpoints. Use HTTPS for remote inference endpoints.
 
-This worker has no shell, code execution, browser, email, GitHub, EVA, OXCART or arbitrary integration capability. It cannot grant tools or approve its own actions. It does not perform external side effects. A successful run means that the advisory result was generated and stored; it does not mean that a recommendation was implemented.
+### OpenAI-compatible
 
-## Configuration
+- `PENTAGON_MODEL_PROVIDER=openai_compatible`
+- `PENTAGON_OPENAI_BASE_URL=https://api.openai.com/v1`
+- `PENTAGON_OPENAI_MODEL`
+- `PENTAGON_OPENAI_API_KEY`
 
-Set the following values in the private .env file, after creating a workspace-scoped worker token in the Agent Workforce UI:
+The provider key exists only in the worker process environment. It is not placed in database records, approval payloads, audit metadata or prompts. Provider requests do not include a tools definition; no function/tool calling is supported.
 
-- PENTAGON_WORKER_TOKEN
-- PENTAGON_MODEL_BASE_URL (default http://host.docker.internal:11434)
-- PENTAGON_MODEL_NAME (default qwen2.5:0.5b)
-- PENTAGON_WORKER_INSTANCE_ID
+## Bounded operation
 
-Start it explicitly:
+- 128–4096 output token limit (default 1024).
+- 10–600 second provider timeout (default 180 seconds).
+- Run input and result limited to 32 KiB at the API boundary.
+- Worker poll interval limited to 1–60 seconds.
+- A worker run is bound to a database lease, heartbeat, attempt budget and hard deadline.
+- Provider errors are mapped to bounded error codes and retriable classes.
+- Provider URL validation rejects embedded credentials, query strings, fragments and remote plain HTTP.
+- The API redacts credential-shaped strings from stored worker failure messages.
+
+## Hardened Compose profile
+
+The worker is opt-in through `compose.worker.yaml`, separate from the default application startup. The service runs non-root with a read-only root filesystem, a small no-exec temporary filesystem, all Linux capabilities dropped, no-new-privileges, memory/CPU/process limits, and no Docker socket or database credentials.
+
+Configure `PENTAGON_WORKER_TOKEN` using the one-time credential from the Agent Workforce screen, then start the profile:
 
 ~~~bash
-docker compose --profile worker up --build -d worker
-docker compose logs -f worker
+docker compose -f compose.yaml -f compose.worker.yaml --profile worker up -d worker
 ~~~
 
-Stop it with:
+Configure provider variables in a deployment secret store or a protected environment file excluded from version control. Revoke the worker credential in the Agent Workforce module to stop further authenticated API calls.
 
-~~~bash
-docker compose --profile worker stop worker
-~~~
+## Validation
 
-The token is returned once by the UI; losing it requires revocation and replacement. Do not paste it into prompts, task descriptions, logs, GitHub issues or source control.
+Mock-transport tests validate Ollama and OpenAI-compatible response parsing, usage extraction, absence of tool definitions, rate-limit retry classification and provider URL restrictions. PostgreSQL integration tests cover approval-gated run admission, worker lease ownership, event history, cancellation/expiry reconciliation, completion and credential revocation.
 
-## Acceptance tests
+## Explicit limitations
 
-CI tests the Ollama adapter using a mock HTTP transport. It verifies JSON-mode requests, absence of tool definitions, strict output validation, retry classification and credential redaction. The PostgreSQL integration tests validate the worker token, approval, lease, heartbeat, cancellation and completion boundaries independently of model inference.
+This is a restricted text-only worker, not a general-purpose autonomous agent. It has no shell, browser, filesystem tools, integration adapters, arbitrary tool execution or external side-effect capability. It does not mark the underlying task complete. There is not yet per-run ephemeral container isolation, network egress enforcement, a durable token/cost budget ledger, provider failover, output review workflow or independent production security approval. The Compose hardening is defence in depth and is not claimed as a complete hostile-code sandbox.
 
-## Remaining release gates
-
-Per-run disposable sandboxes, model routing and fallback, token/cost quotas, provider latency accounting, durable queue operations, output evaluation, stronger egress allowlisting, secrets manager integration, monitoring, disaster recovery and independent penetration testing are still required before production.
+The worker must remain opt-in until deployment-specific credentials and a trusted model endpoint have been configured. Production activation requires the remaining isolation, observability, budget and security-review gates.

@@ -34,6 +34,7 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 | Agent run control plane | Idempotent run admission, approval-gated queueing, scoped worker credentials, lease protocol, retry budget, deadlines and cancellation |
 | Advisory execution | Opt-in worker container, Ollama provider adapter, strict structured output, heartbeat and cancellation handling; no tools or external side effects |
 | Runtime operations UI | Specialist task assignment, run requests, run-event monitoring, cancellation and owner-only worker credential lifecycle |
+| Advisory worker | Opt-in, restricted text-generation process using Ollama or an OpenAI-compatible provider; no tool calling, shell or external side effects |
 
 ## Documentation
 
@@ -43,6 +44,7 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 - [Phase 3 work and agent registry](docs/engineering/PHASE_3_WORK_AND_AGENTS.md)
 - [Phase 4 policy and approvals](docs/engineering/PHASE_4_POLICY_AND_APPROVALS.md)
 - [Phase 5 agent run control plane](docs/engineering/PHASE_5_AGENT_RUN_CONTROL.md)
+- [Phase 6 advisory worker and provider adapters](docs/engineering/PHASE_6_ADVISORY_WORKER.md)
 - [Phase 6 advisory worker](docs/engineering/PHASE_6_ADVISORY_WORKER.md)
 - [Implementation audit](docs/engineering/IMPLEMENTATION_AUDIT.md)
 
@@ -54,7 +56,7 @@ From the repository root, configure a local environment file and run:
 docker compose up --build -d
 ~~~
 
-The command centre is served at http://127.0.0.1:3000. The FastAPI service is available locally at http://127.0.0.1:8000 for development.
+The command centre is served at http://127.0.0.1:3000. The FastAPI service is available locally at http://127.0.0.1:8000 for development. The advisory worker is not started by default. After creating a worker credential in Agent Workforce and configuring its token/provider in a protected environment, start it with `docker compose -f compose.yaml -f compose.worker.yaml --profile worker up -d worker`.
 
 ## Security baseline
 
