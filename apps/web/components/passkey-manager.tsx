@@ -20,6 +20,8 @@ type PublicKeyOptions = {
   [key: string]: unknown;
 };
 
+type CeremonyStart = { challenge_id: string; public_key: PublicKeyOptions };
+
 function decodeBase64Url(value: string): ArrayBuffer {
   const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
   const binary = window.atob(base64 + "=".repeat((4 - (base64.length % 4)) % 4));
@@ -36,12 +38,11 @@ function encodeBase64Url(value: ArrayBuffer): string {
 }
 
 function creationOptions(value: PublicKeyOptions): PublicKeyCredentialCreationOptions {
+  if (!value.user) throw new Error("Passkey registration options are incomplete.");
   return {
     ...value,
     challenge: decodeBase64Url(value.challenge),
-    user: value.user
-      ? { ...value.user, id: decodeBase64Url(value.user.id) }
-      : (() => { throw new Error("Passkey registration options are incomplete."); })(),
+    user: { ...value.user, id: decodeBase64Url(value.user.id) },
     excludeCredentials: (value.excludeCredentials ?? []).map((item) => ({
       ...item,
       id: decodeBase64Url(item.id),
@@ -112,6 +113,8 @@ export function PasskeyManager() {
   const [message, setMessage] = useState("");
   const [name, setName] = useState("My passkey");
   const [verifiedUntil, setVerifiedUntil] = useState<string | null>(null);
+  const [registrationStart, setRegistrationStart] = useState<CeremonyStart | null>(null);
+  const [authenticationStart, setAuthenticationStart] = useState<CeremonyStart | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -123,10 +126,12 @@ export function PasskeyManager() {
 
   useEffect(() => { void load(); }, [load]);
 
-  async function addPasskey() {
+  async function preparePasskeyRegistration() {
     setBusy(true);
     setError("");
     setMessage("");
+    setRegistrationStart(null);
+    setAuthenticationStart(null);
     try {
       if (!window.PublicKeyCredential || !navigator.credentials?.create) {
         throw new Error("This browser does not support platform passkeys.");
@@ -134,49 +139,97 @@ export function PasskeyManager() {
       const password = window.prompt("Confirm your current PENTAGON password to add a passkey.");
       if (!password) return;
       await api("/api/auth/reauth", "POST", { password });
-      const start = await api<{ challenge_id: string; public_key: PublicKeyOptions }>(
+      const start = await api<CeremonyStart>(
         "/api/auth/passkeys/registration/options", "POST", {},
       );
-      const credential = await navigator.credentials.create({
-        publicKey: creationOptions(start.public_key),
-      });
-      if (!(credential instanceof PublicKeyCredential)) throw new Error("The passkey ceremony was cancelled.");
-      await api("/api/auth/passkeys/registration/verify", "POST", {
-        challenge_id: start.challenge_id,
-        credential: serialiseRegistration(credential),
-        name,
-      });
-      setMessage("Passkey registered and verified by the server.");
-      await load();
+      setRegistrationStart(start);
+      setMessage("Registration challenge ready. Select Create passkey to open your device authenticator.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Passkey registration failed.");
+      setError(cause instanceof Error ? cause.message : "Passkey registration could not be prepared.");
     } finally {
       setBusy(false);
     }
   }
 
-  async function verifyPasskey() {
+  async function createPasskey() {
+    if (!registrationStart || busy) return;
+    if (!navigator.credentials?.create) {
+      setError("This browser does not support passkeys.");
+      return;
+    }
     setBusy(true);
     setError("");
     setMessage("");
     try {
+      // Invoke the authenticator immediately in the click handler, before network work.
+      const credentialPromise = navigator.credentials.create({
+        publicKey: creationOptions(registrationStart.public_key),
+      });
+      const credential = await credentialPromise;
+      if (!(credential instanceof PublicKeyCredential)) throw new Error("The passkey ceremony was cancelled.");
+      await api("/api/auth/passkeys/registration/verify", "POST", {
+        challenge_id: registrationStart.challenge_id,
+        credential: serialiseRegistration(credential),
+        name,
+      });
+      setRegistrationStart(null);
+      setMessage("Passkey registered and verified by the server.");
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Passkey registration failed.");
+      setRegistrationStart(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function preparePasskeyVerification() {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    setRegistrationStart(null);
+    setAuthenticationStart(null);
+    try {
       if (!navigator.credentials?.get) throw new Error("This browser does not support passkeys.");
-      const start = await api<{ challenge_id: string; public_key: PublicKeyOptions }>(
+      const start = await api<CeremonyStart>(
         "/api/auth/passkeys/authentication/options", "POST", {},
       );
-      const credential = await navigator.credentials.get({
-        publicKey: requestOptions(start.public_key),
+      setAuthenticationStart(start);
+      setMessage("Authentication challenge ready. Select Use passkey to verify your device.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Passkey verification could not be prepared.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function usePasskey() {
+    if (!authenticationStart || busy) return;
+    if (!navigator.credentials?.get) {
+      setError("This browser does not support passkeys.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      // Invoke the authenticator immediately in the click handler, before network work.
+      const credentialPromise = navigator.credentials.get({
+        publicKey: requestOptions(authenticationStart.public_key),
       });
+      const credential = await credentialPromise;
       if (!(credential instanceof PublicKeyCredential)) throw new Error("Passkey verification was cancelled.");
       await api("/api/auth/passkeys/authentication/verify", "POST", {
-        challenge_id: start.challenge_id,
+        challenge_id: authenticationStart.challenge_id,
         credential: serialiseAuthentication(credential),
       });
       const until = new Date(Date.now() + 5 * 60 * 1000).toLocaleTimeString();
       setVerifiedUntil(until);
+      setAuthenticationStart(null);
       setMessage(`Passkey verified. Sensitive actions are unlocked until approximately ${until}.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Passkey verification failed.");
+      setAuthenticationStart(null);
     } finally {
       setBusy(false);
     }
@@ -214,12 +267,22 @@ export function PasskeyManager() {
           <input value={name} maxLength={100} onChange={(event) => setName(event.target.value)} />
         </label>
         <div className="passkey-actions">
-          <button type="button" className="primary-action" onClick={() => void addPasskey()} disabled={busy}>
+          <button type="button" className="primary-action" onClick={() => void preparePasskeyRegistration()} disabled={busy}>
             {busy ? "Working…" : "Add passkey"}
           </button>
-          <button type="button" className="secondary-action" onClick={() => void verifyPasskey()} disabled={busy || passkeys.length === 0}>
+          {registrationStart && (
+            <button type="button" className="primary-action" onClick={() => void createPasskey()} disabled={busy}>
+              Create passkey
+            </button>
+          )}
+          <button type="button" className="secondary-action" onClick={() => void preparePasskeyVerification()} disabled={busy || passkeys.length === 0}>
             Verify passkey
           </button>
+          {authenticationStart && (
+            <button type="button" className="primary-action" onClick={() => void usePasskey()} disabled={busy}>
+              Use passkey
+            </button>
+          )}
         </div>
       </div>
       {verifiedUntil && <p className="passkey-verified">Recent verification recorded. Approximate local expiry: {verifiedUntil}.</p>}

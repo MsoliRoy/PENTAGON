@@ -49,7 +49,6 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 - [Phase 9 passkeys and MFA step-up](docs/engineering/PHASE_9_PASSKEYS_AND_MFA.md)
 - [Production configuration and deployment gate](docs/engineering/PRODUCTION_CONFIGURATION.md)
 - [Phase 8 refresh-token lifecycle](docs/engineering/PHASE_8_REFRESH_TOKENS.md)
-- [Phase 9 WebAuthn passkeys and MFA step-up](docs/engineering/PHASE_9_WEBAUTHN_MFA.md)
 - [Implementation audit](docs/engineering/IMPLEMENTATION_AUDIT.md)
 
 ## Development
@@ -79,7 +78,7 @@ The API and web services bind to loopback. Put a TLS-terminating reverse proxy i
 - Model output, action payloads and agent tool arguments are untrusted input.
 - Approval is not a command to execute: the worker revalidates authority for each run transition and returns advisory output only; no side-effecting tools are enabled.
 
-**Not production-ready.** Per-session revocation, refresh-token rotation with replay-triggered revocation, passkey registration and server-verified MFA step-up for sensitive permissions are implemented. Remaining gates include account recovery, recovery codes, session/device management and rate limiting; rate limiting; OCI/VM-grade isolation for future arbitrary code or tool workloads; destination-level egress allowlisting; enforced provider/token/cost budgets; a managed secrets and TLS lifecycle; monitoring and alerting; encrypted backups and tested recovery; and independent security review/penetration testing.
+**Not production-ready.** Per-session revocation, refresh-token rotation with replay-triggered revocation, passkey registration and server-verified MFA step-up for sensitive permissions are implemented. Remaining gates include account recovery, recovery codes, session/device management; rate limiting; OCI/VM-grade isolation for future arbitrary code or tool workloads; destination-level egress allowlisting; enforced provider/token/cost budgets; a managed secrets and TLS lifecycle; monitoring and alerting; encrypted backups and tested recovery; and independent security review/penetration testing.
 
 ## License
 
