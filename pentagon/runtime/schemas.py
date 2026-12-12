@@ -142,6 +142,8 @@ class WorkerCompleteRequest(WorkerLeaseRequest):
 
 
 class AgentRunEventRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: UUID
     actor_user_id: UUID | None
     worker_credential_id: UUID | None

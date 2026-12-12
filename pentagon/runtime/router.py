@@ -15,11 +15,11 @@ from pentagon.core.request_context import RequestContext
 from pentagon.governance.approval_models import ApprovalRequest, PolicyRule
 from pentagon.governance.service import record_event
 from pentagon.identity.dependencies import require_permission
-from pentagon.runtime.models import AgentRun, WorkerCredential
+from pentagon.runtime.models import AgentRun, AgentRunEvent, WorkerCredential
 from pentagon.runtime.schemas import (
     AgentRunCreate,
-    AgentRunRead,
     AgentRunEventRead,
+    AgentRunRead,
     WorkerClaimedRun,
     WorkerClaimRequest,
     WorkerClaimResponse,
@@ -47,14 +47,14 @@ router = APIRouter(tags=["agent runtime"])
 
 def _sanitize_error_message(message: str) -> str:
     value = re.sub(
-        r"(?i)(authorization\\s*:\\s*bearer\\s+)[A-Za-z0-9._~+/-]+=*",
-        r"\\1[REDACTED]",
+        r"(?i)(authorization\s*:\s*bearer\s+)[A-Za-z0-9._~+/-]+=*",
+        r"\1[REDACTED]",
         message,
     )
     value = re.sub(r"ptw_[A-Za-z0-9_-]{20,}", "[REDACTED_WORKER_CREDENTIAL]", value)
     value = re.sub(
-        r"(?i)\\b(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)\\b\\s*[:=]\\s*[^\\s,;]+",
-        r"\\1=[REDACTED]",
+        r"(?i)\b(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)\b\s*[:=]\s*[^\s,;]+",
+        r"\1=[REDACTED]",
         value,
     )
     return value[:1000]
