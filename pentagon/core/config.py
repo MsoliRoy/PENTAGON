@@ -1,4 +1,4 @@
-from urllib.parse import unquote, urlsplit
+import urllib.parse
 
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -9,16 +9,15 @@ _PLACEHOLDER_MARKERS = (
     "replace-with",
     "local-only",
     "password",
-    "secret",
-    "example",
+        "example",
 )
 
 
 def _database_parts(database_url: str) -> tuple[str, str, str]:
     try:
-        parsed = urlsplit(database_url)
-        username = unquote(parsed.username or "")
-        password = unquote(parsed.password or "")
+        parsed = urllib.parse.urlsplit(database_url)
+        username = urllib.parse.unquote(parsed.username or "")
+        password = urllib.parse.unquote(parsed.password or "")
         hostname = parsed.hostname or ""
     except ValueError:
         return "", "", ""

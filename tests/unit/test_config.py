@@ -1,5 +1,5 @@
-from pydantic import SecretStr, ValidationError
 import pytest
+from pydantic import SecretStr, ValidationError
 
 from pentagon.core.config import Settings, validate_migration_database_credentials
 
