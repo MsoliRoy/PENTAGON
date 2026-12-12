@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import re
 import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -18,6 +19,7 @@ from pentagon.runtime.models import AgentRun, WorkerCredential
 from pentagon.runtime.schemas import (
     AgentRunCreate,
     AgentRunRead,
+    AgentRunEventRead,
     WorkerClaimedRun,
     WorkerClaimRequest,
     WorkerClaimResponse,
@@ -41,6 +43,21 @@ from pentagon.runtime.service import (
 from pentagon.work.models import Agent, Objective, Task
 
 router = APIRouter(tags=["agent runtime"])
+
+
+def _sanitize_error_message(message: str) -> str:
+    value = re.sub(
+        r"(?i)(authorization\\s*:\\s*bearer\\s+)[A-Za-z0-9._~+/-]+=*",
+        r"\\1[REDACTED]",
+        message,
+    )
+    value = re.sub(r"ptw_[A-Za-z0-9_-]{20,}", "[REDACTED_WORKER_CREDENTIAL]", value)
+    value = re.sub(
+        r"(?i)\\b(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)\\b\\s*[:=]\\s*[^\\s,;]+",
+        r"\\1=[REDACTED]",
+        value,
+    )
+    return value[:1000]
 
 
 def _token_hash(token: str) -> str:
@@ -498,6 +515,38 @@ async def list_agent_runs(
     return list((await session.scalars(statement)).all())
 
 
+@router.get("/runtime/runs/{run_id}/events", response_model=list[AgentRunEventRead])
+async def list_agent_run_events(
+    run_id: UUID,
+    context: RequestContext = Depends(require_permission("agent.run.read")),
+    session: AsyncSession = Depends(get_session),
+) -> list[AgentRunEvent]:
+    run = await session.scalar(
+        select(AgentRun.id).where(
+            AgentRun.id == run_id,
+            AgentRun.organisation_id == context.organisation_id,
+            AgentRun.workspace_id == context.workspace_id,
+        )
+    )
+    if run is None:
+        raise HTTPException(status_code=404, detail="Run not found.")
+    events = list(
+        (
+            await session.scalars(
+                select(AgentRunEvent)
+                .where(
+                    AgentRunEvent.run_id == run_id,
+                    AgentRunEvent.organisation_id == context.organisation_id,
+                    AgentRunEvent.workspace_id == context.workspace_id,
+                )
+                .order_by(AgentRunEvent.created_at)
+                .limit(200)
+            )
+        ).all()
+    )
+    return events
+
+
 @router.get("/runtime/runs/{run_id}", response_model=AgentRunRead)
 async def get_agent_run(
     run_id: UUID,
@@ -541,6 +590,27 @@ async def cancel_agent_run(
     if run.status in {"awaiting_approval", "queued"}:
         run.status = "cancelled"
         run.completed_at = datetime.now(UTC)
+        if run.status == "cancelled" and run.approval_request_id is not None:
+            approval = await session.scalar(
+                select(ApprovalRequest)
+                .where(
+                    ApprovalRequest.id == run.approval_request_id,
+                    ApprovalRequest.organisation_id == run.organisation_id,
+                    ApprovalRequest.workspace_id == run.workspace_id,
+                )
+                .with_for_update()
+            )
+            if approval is not None and approval.status == "pending":
+                approval.status = "cancelled"
+                approval.resolved_at = datetime.now(UTC)
+                await record_event(
+                    session,
+                    context,
+                    event_type="approval.cancelled",
+                    resource_type="approval_request",
+                    resource_id=approval.id,
+                    metadata={"reason": "linked_run_cancelled"},
+                )
         await record_run_event(
             session, run, event_type="agent_run.cancelled", actor_user_id=context.user_id
         )
@@ -844,13 +914,13 @@ async def fail_agent_run(
         run.status = "queued"
         run.next_attempt_at = now + timedelta(seconds=delay_seconds)
         run.last_error_code = payload.error_code
-        run.last_error_message = payload.message
+        run.last_error_message = _sanitize_error_message(payload.message)
         event_type = "agent_run.retry_scheduled"
     else:
         run.status = "failed"
         run.completed_at = now
         run.last_error_code = payload.error_code
-        run.last_error_message = payload.message
+        run.last_error_message = _sanitize_error_message(payload.message)
         event_type = "agent_run.failed"
     await record_run_event(
         session,

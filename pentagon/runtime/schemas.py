@@ -10,6 +10,23 @@ RunStatus = Literal[
 ]
 
 
+def _reject_credential_fields(value: dict[str, object]) -> dict[str, object]:
+    forbidden = {"password", "secret", "token", "api_key", "private_key", "credential"}
+
+    def inspect(item: object) -> None:
+        if isinstance(item, dict):
+            for key, nested in item.items():
+                if str(key).lower().replace("-", "_") in forbidden:
+                    raise ValueError("Payloads must not contain credentials or secrets.")
+                inspect(nested)
+        elif isinstance(item, list):
+            for nested in item:
+                inspect(nested)
+
+    inspect(value)
+    return value
+
+
 class AgentRunCreate(BaseModel):
     task_id: UUID
     agent_id: UUID
@@ -19,20 +36,7 @@ class AgentRunCreate(BaseModel):
     @field_validator("input_payload")
     @classmethod
     def validate_payload(cls, value: dict[str, object]) -> dict[str, object]:
-        forbidden = {"password", "secret", "token", "api_key", "private_key", "credential"}
-
-        def inspect(item: object) -> None:
-            if isinstance(item, dict):
-                for key, nested in item.items():
-                    if str(key).lower().replace("-", "_") in forbidden:
-                        raise ValueError("Run payloads must not contain credentials or secrets.")
-                    inspect(nested)
-            elif isinstance(item, list):
-                for nested in item:
-                    inspect(nested)
-
-        inspect(value)
-        return value
+        return _reject_credential_fields(value)
 
 
 class AgentRunRead(BaseModel):
@@ -130,6 +134,21 @@ class WorkerHeartbeatResponse(BaseModel):
 
 class WorkerCompleteRequest(WorkerLeaseRequest):
     output_payload: dict[str, object] = Field(default_factory=dict)
+
+    @field_validator("output_payload")
+    @classmethod
+    def validate_output_payload(cls, value: dict[str, object]) -> dict[str, object]:
+        return _reject_credential_fields(value)
+
+
+class AgentRunEventRead(BaseModel):
+    id: UUID
+    actor_user_id: UUID | None
+    worker_credential_id: UUID | None
+    worker_instance_id: str | None
+    event_type: str
+    metadata_json: dict[str, object]
+    created_at: datetime
 
 
 class WorkerFailRequest(WorkerLeaseRequest):

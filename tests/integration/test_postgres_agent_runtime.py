@@ -284,6 +284,13 @@ async def test_agent_run_requires_approval_and_uses_scoped_worker_lease() -> Non
             assert heartbeat.status_code == 200
             assert heartbeat.json()["cancel_requested"] is False
 
+            rejected_secret_output = await client.post(
+                f"/api/v1/runtime/runs/{run['id']}/complete",
+                headers=worker_headers,
+                json={**lease, "output_payload": {"api_key": "must-not-persist"}},
+            )
+            assert rejected_secret_output.status_code == 422
+
             completed = await client.post(
                 f"/api/v1/runtime/runs/{run['id']}/complete",
                 headers=worker_headers,
