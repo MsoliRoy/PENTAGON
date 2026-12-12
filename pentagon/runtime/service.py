@@ -86,21 +86,34 @@ async def sync_run_for_approval(
         )
         .with_for_update()
     )
-    if run is None or run.status != "awaiting_approval":
+    if run is None or run.status in {"succeeded", "failed", "cancelled"}:
         return
+
+    now = datetime.now(UTC)
     if approval_request.status == "approved":
-        now = datetime.now(UTC)
+        if run.status != "awaiting_approval":
+            return
         run.status = "queued"
         run.next_attempt_at = now
         run.hard_deadline_at = now + timedelta(seconds=run.max_runtime_seconds)
         run.completed_at = None
         event_type = "agent_run.approved_and_queued"
     elif approval_request.status in {"rejected", "cancelled", "expired"}:
-        run.status = "cancelled"
-        run.completed_at = datetime.now(UTC)
-        event_type = "agent_run.approval_closed"
+        if run.status in {"awaiting_approval", "queued"}:
+            run.status = "cancelled"
+            run.completed_at = now
+            run.worker_credential_id = None
+            run.worker_instance_id = None
+            run.lease_token_hash = None
+            run.lease_expires_at = None
+            run.heartbeat_at = None
+            event_type = "agent_run.approval_closed"
+        else:
+            run.cancel_requested_at = run.cancel_requested_at or now
+            event_type = "agent_run.approval_revoked_during_run"
     else:
         return
+
     await record_run_event(
         session,
         run,

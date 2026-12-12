@@ -166,6 +166,27 @@ async def list_approval_requests(
     context: RequestContext = Depends(require_permission("approval.read")),
     session: AsyncSession = Depends(get_session),
 ) -> list[ApprovalRequestRead]:
+    now = datetime.now(UTC)
+    expiring = list((await session.scalars(
+        select(ApprovalRequest).where(
+            ApprovalRequest.organisation_id == context.organisation_id,
+            ApprovalRequest.workspace_id == context.workspace_id,
+            ApprovalRequest.status == "pending",
+            ApprovalRequest.expires_at <= now,
+        ).with_for_update()
+    )).all())
+    for expired in expiring:
+        expired.status = "expired"
+        expired.resolved_at = now
+        await sync_run_for_approval(session, expired, actor_user_id=context.user_id)
+        await record_event(
+            session, context, event_type="approval.expired",
+            resource_type="approval_request", resource_id=expired.id,
+            metadata={"trigger": "approval_queue_read"},
+        )
+    if expiring:
+        await session.flush()
+
     statement = select(ApprovalRequest).where(
         ApprovalRequest.organisation_id == context.organisation_id,
         ApprovalRequest.workspace_id == context.workspace_id,
@@ -186,7 +207,10 @@ async def list_approval_requests(
     grouped: dict[UUID, list[ApprovalDecision]] = {}
     for decision in decisions:
         grouped.setdefault(decision.approval_request_id, []).append(decision)
-    return [_to_approval_read(item, grouped.get(item.id, [])) for item in requests]
+    response = [_to_approval_read(item, grouped.get(item.id, [])) for item in requests]
+    if expiring:
+        await session.commit()
+    return response
 
 
 @router.get("/approvals/{approval_id}", response_model=ApprovalRequestRead)
@@ -195,6 +219,7 @@ async def get_approval_request(
     context: RequestContext = Depends(require_permission("approval.read")),
     session: AsyncSession = Depends(get_session),
 ) -> ApprovalRequestRead:
+    now = datetime.now(UTC)
     request = await session.scalar(select(ApprovalRequest).where(
         ApprovalRequest.id == approval_id,
         ApprovalRequest.organisation_id == context.organisation_id,
@@ -209,6 +234,19 @@ async def get_approval_request(
             ApprovalDecision.workspace_id == context.workspace_id,
         ).order_by(ApprovalDecision.created_at)
     )).all())
+    if request.status == "pending" and request.expires_at <= now:
+        request.status = "expired"
+        request.resolved_at = now
+        await sync_run_for_approval(session, request, actor_user_id=context.user_id)
+        await record_event(
+            session, context, event_type="approval.expired",
+            resource_type="approval_request", resource_id=request.id,
+            metadata={"trigger": "approval_detail_read"},
+        )
+        await session.flush()
+        response = _to_approval_read(request, decisions)
+        await session.commit()
+        return response
     return _to_approval_read(request, decisions)
 
 
