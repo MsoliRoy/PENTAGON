@@ -1,4 +1,6 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 from pentagon.core.config import settings
 from pentagon.governance.approval_router import router as approval_router
@@ -17,6 +19,24 @@ def create_app() -> FastAPI:
         docs_url="/docs" if settings.environment != "production" else None,
         redoc_url="/redoc" if settings.environment != "production" else None,
     )
+
+    @app.exception_handler(RequestValidationError)
+    async def request_validation_error_handler(
+        request: Request,
+        exc: RequestValidationError,
+    ) -> JSONResponse:
+        # Never echo raw rejected input: it may contain NaN/Infinity, secrets,
+        # or large attacker-controlled objects that cannot be safely serialised.
+        errors = [
+            {
+                "loc": list(error.get("loc", ())),
+                "msg": str(error.get("msg", "Invalid request."))[:300],
+                "type": str(error.get("type", "value_error"))[:120],
+            }
+            for error in exc.errors()
+        ]
+        return JSONResponse(status_code=422, content={"detail": errors})
+
     app.include_router(health_router)
     app.include_router(identity_router, prefix=settings.api_prefix)
     app.include_router(objectives_router, prefix=settings.api_prefix)
