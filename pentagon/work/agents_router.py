@@ -7,8 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from pentagon.core.database import get_session
 from pentagon.core.request_context import RequestContext
-from pentagon.identity.dependencies import require_permission
 from pentagon.governance.service import record_event
+from pentagon.identity.dependencies import require_permission
 from pentagon.work.models import Agent
 from pentagon.work.schemas import AgentCreate, AgentRead, AgentUpdate
 
