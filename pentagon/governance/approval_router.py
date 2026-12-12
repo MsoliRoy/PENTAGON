@@ -296,8 +296,8 @@ async def decide_approval_request(
         PolicyRule.organisation_id == context.organisation_id,
         PolicyRule.workspace_id == context.workspace_id,
     ))
-    if rule is None or not rule.enabled:
-        raise HTTPException(status_code=409, detail="The governing policy is no longer active.")
+    if rule is None or not rule.enabled or rule.effect != "require_approval":
+        raise HTTPException(status_code=409, detail="The governing policy is no longer active for approvals.")
     now = datetime.now(UTC)
     if request.expires_at <= now:
         request.status = "expired"
@@ -353,7 +353,7 @@ async def decide_approval_request(
     )
     await session.flush()
     await session.refresh(request)
-    await session.commit()
+    # Read decisions before commit: tenant RLS context is transaction-local.
     decisions = list((await session.scalars(
         select(ApprovalDecision).where(
             ApprovalDecision.approval_request_id == request.id,
@@ -361,4 +361,6 @@ async def decide_approval_request(
             ApprovalDecision.workspace_id == context.workspace_id,
         ).order_by(ApprovalDecision.created_at)
     )).all())
-    return _to_approval_read(request, decisions)
+    response = _to_approval_read(request, decisions)
+    await session.commit()
+    return response
