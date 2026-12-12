@@ -1,4 +1,5 @@
 from datetime import datetime
+import math
 from typing import Literal
 from uuid import UUID
 
@@ -19,13 +20,19 @@ def _reject_credential_fields(value: dict[str, object]) -> dict[str, object]:
     def inspect(item: object) -> None:
         if isinstance(item, dict):
             for key, nested in item.items():
-                normalised_key = "".join(character for character in str(key).lower() if character.isalnum())
+                if not isinstance(key, str):
+                    raise ValueError("Payload object keys must be strings.")
+                normalised_key = "".join(character for character in key.lower() if character.isalnum())
                 if any(fragment in normalised_key for fragment in sensitive_fragments):
                     raise ValueError("Payloads must not contain credentials or secrets.")
                 inspect(nested)
         elif isinstance(item, list):
             for nested in item:
                 inspect(nested)
+        elif isinstance(item, float) and not math.isfinite(item):
+            raise ValueError("Payloads must contain finite JSON numbers only.")
+        elif item is not None and not isinstance(item, (str, int, float, bool)):
+            raise ValueError("Payloads must contain JSON-compatible values only.")
 
     inspect(value)
     return value
