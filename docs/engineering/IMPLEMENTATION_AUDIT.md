@@ -1,9 +1,9 @@
 # PENTAGON — Implementation Audit
 
 **Audit date:** 12 December 2026  
-**Repository:** [MsoliRoy/PENTAGON](https://github.com/MsoliRoy/PENTAGON)  
+**Repository:** https://github.com/MsoliRoy/PENTAGON  
 **Implementation branch:** feat/phase-1-foundation  
-**Pull request:** [#1 — implementation foundation](https://github.com/MsoliRoy/PENTAGON/pull/1)
+**Pull request:** #1 — implementation foundation
 
 ## 1. Initial repository state
 
@@ -15,15 +15,22 @@ The repository was empty when the implementation began: no application source, m
 
 - FastAPI and asynchronous SQLAlchemy/PostgreSQL.
 - Users, organisations, workspaces and membership model.
-- Argon2 password hashing, signed JWT access tokens and controlled first-owner provisioning.
-- Membership-based workspace context and role permissions.
-- PostgreSQL row-level security, narrow SECURITY DEFINER functions and separate runtime/migration database roles.
+- Argon2 password hashing, signed access JWTs, rotating refresh tokens and controlled first-owner provisioning.
+- Per-login server-side session records; API requests require an active, unexpired session and logout revokes that login.
+- Refresh-token rotation with digest-only storage and replay-triggered revocation of the affected session.
+- Membership-based workspace context, role permissions and PostgreSQL RLS.
+- Server-verified WebAuthn passkey registration and authentication, using one-use, short-lived challenges bound to the user and active session.
+- WebAuthn verifies the configured RP ID and origin and requires authenticator user verification. Only credential IDs, public keys and associated metadata are persisted; authenticator private keys are never stored by PENTAGON.
+- Password reauthentication gates passkey registration. A successful passkey ceremony records a five-minute per-session MFA step-up used for sensitive governance and worker-management permissions.
+- Settings UI supports passkey enrollment, verification and removal; passkey credential removal requires recent verification and production MFA policy prevents removal of the only active credential.
+- Production startup requires an HTTPS WebAuthn origin bound to the configured RP ID and requires MFA enforcement for sensitive actions.
 
 ### Command centre and work management
 
-- Next.js authenticated shell with HTTP-only session cookie and server-side API proxy.
+- Next.js authenticated shell with HTTP-only access and refresh cookies and server-side identity/API proxies.
 - Organisation/workspace selector, overview, objectives, agent workforce, approvals, activity, integrations and settings.
 - Workspace-scoped objective/task lifecycle and advisory-only agent registry.
+- Passkey manager embedded in Settings for browser-based enrollment and step-up verification.
 - Append-only audit events.
 
 ### Governance and execution
@@ -37,33 +44,31 @@ The repository was empty when the implementation began: no application source, m
 
 ## 3. Verification
 
-CI run #213 completed successfully on implementation commit `be89d354b8f845b0351ead04051bc010fbd01e5f`. It validated PostgreSQL migrations through revision `0007_auth_sessions`; the new refresh-token migration and web cookie flow are covered by the next CI run, Ruff, unit and PostgreSQL-backed integration tests, frontend TypeScript and production build, API and command-centre image builds, isolated Compose startup, API readiness and web health.
+CI run #267 completed successfully on commit 57cf7ed547fdad77b97346388cada762e25b90fb. It validated PostgreSQL migrations through revision 0009_passkeys_and_mfa, Ruff, backend unit and PostgreSQL integration tests, frontend TypeScript and production build, API and command-centre image builds, isolated Compose startup, API readiness and web health.
+
+The backend tests cover the passkey reauthentication gate, passkey listing, challenge creation, rejection of invalid registration evidence and one-use challenge replay. The disposable child tests cover resource limits, no_new_privs, credential/API-URL separation, temporary-directory cleanup, output caps, cancellation and a production child-to-mock-Ollama request. CI does not emulate a physical authenticator or perform a successful browser/hardware ceremony; that remains a deployment acceptance test.
 
 ## 4. Production hardening added
 
-- Compose now propagates ENVIRONMENT instead of hard-coding development in the API container.
+- Compose passes the runtime environment, JWT/session settings and WebAuthn RP/origin/MFA settings into the API container.
 - Production API startup rejects weak/placeholder JWT secrets and database URLs that do not use the dedicated pentagon_app role with a strong non-loopback credential.
-- Production migration startup requires a separate pentagon_migrator credential and a distinct password.
+- Production migration startup requires a separate pentagon_migrator credential and distinct password.
 - Production access-token expiry is capped at 30 minutes.
-- Access JWTs carry a session identifier (`sid`) backed by a per-login `auth_sessions` row. Authenticated API requests require the row to be active and unexpired; the server-side logout endpoint revokes only that login, leaving other concurrent sessions intact.
-- Migrations 0007 and 0008 add the RLS-protected session registry, one-time refresh-token digest and replay detection. PostgreSQL integration coverage verifies successful token rotation, stale-token replay revoking that session, and independent session preservation.
-- Unit tests cover accepted and rejected production configuration.
-- Migration 0009 adds credential public-key material, authenticator metadata, one-use challenge records and the session MFA timestamp under user-scoped PostgreSQL RLS.
-- The identity API performs WebAuthn registration and assertion verification with required user verification, bound RP ID/origin/challenge and five-minute password/MFA recency windows. Browser-facing routes store tokens only in HTTP-only cookies; the Settings page supports passkey registration, verification and revocation.
-- PostgreSQL integration coverage checks reauthentication, registration option issuance, challenge one-time consumption and denial of MFA when no passkey exists. A fully signed authenticator fixture and live browser/device acceptance run remain outstanding.
-- Production configuration and deployment prerequisites are documented separately from the local development workflow.
+- Migrations 0007–0009 add the RLS-protected session registry, one-time refresh-token rotation/replay state, passkey credentials and session-bound WebAuthn challenges.
+- WebAuthn challenge records are session- and user-bound, short-lived and one-use. MFA step-up is bounded to five minutes and is enforced for approval decisions, policy changes and worker credential management when enabled.
+- The advisory worker remains opt-in. Each fixed advisory operation runs in a fresh process with a sanitized environment, OS resource ceilings and process-tree cleanup.
 
 ## 5. Remaining production gates
 
-- Session lifecycle: per-login server-side revocation, refresh-token rotation/reuse detection, passkey registration and server-verified MFA step-up for sensitive approvals/policy/worker administration are implemented. Account recovery, recovery codes, session/device management and login throttling remain.
-- Login/API rate limiting and abuse protection.
-- OCI/VM-grade isolation for any future untrusted code or tool execution, plus enforceable destination-level network egress allowlisting.
-- Enforceable provider/token/cost budgets and atomic budget reservations.
-- Provider gateway expansion, failover and invoice reconciliation.
+- Account recovery and recovery when all registered passkeys are lost; formal lifecycle/support controls for devices and credentials.
+- Rate limiting, authentication abuse protection and broader security monitoring.
+- OCI/VM-grade isolation for any future untrusted code or arbitrary tool execution. The current per-run process boundary is for the fixed advisory provider only.
+- Enforceable destination-level network egress allowlisting.
+- Enforceable provider/token/cost budgets, atomic budget reservations, provider routing/failover and invoice reconciliation.
 - Managed secrets, TLS certificate lifecycle, monitoring, alerting, encrypted backups, tested recovery, incident response and deployment controls.
-- Live worker validation on its target host.
+- Live advisory-worker validation on its target host, including a trusted private Ollama endpoint and production secret delivery.
 - Independent threat modelling, security review, penetration testing and formal production acceptance.
 
 ## 6. Release disposition
 
-**Not production-ready.** Phases 1–9 provide a governed advisory orchestration baseline, not unrestricted autonomy. The advisory worker is opt-in. Per-run process containment is implemented for the fixed advisory operation, but it is not a hostile-code sandbox and does not provide destination-level egress enforcement. Do not run untrusted code or enable arbitrary tool execution. This branch is a draft implementation PR; do not treat the deployment as accepted for sensitive client data.
+**Not production-ready.** PENTAGON now has per-session revocation, refresh-token rotation/reuse detection, server-verified passkey registration/authentication and a five-minute MFA step-up, together with disposable process containment for the fixed advisory operation. The process boundary is not an OCI/VM hostile-code sandbox and does not provide destination-level egress enforcement. Do not run untrusted code or enable arbitrary tool execution. Account recovery, operational controls and independent security acceptance remain release gates. The implementation PR remains a draft; do not load sensitive client data until formal production acceptance.
