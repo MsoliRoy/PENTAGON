@@ -36,7 +36,7 @@ The repository was empty when the implementation began: no application source, m
 
 ## 3. Verification
 
-CI currently runs PostgreSQL 17 migration validation, Ruff, unit and PostgreSQL integration tests, frontend type-check/build, API/web image builds and default Compose startup/health checks. The latest verified successful branch run must be checked from GitHub Actions before claiming production readiness.
+CI run #213 completed successfully on implementation commit `be89d354b8f845b0351ead04051bc010fbd01e5f`. It validated PostgreSQL migrations through revision `0007_auth_sessions`, Ruff, unit and PostgreSQL-backed integration tests, frontend TypeScript and production build, API and command-centre image builds, isolated Compose startup, API readiness and web health.
 
 ## 4. Production hardening added
 
@@ -44,12 +44,14 @@ CI currently runs PostgreSQL 17 migration validation, Ruff, unit and PostgreSQL 
 - Production API startup rejects weak/placeholder JWT secrets and database URLs that do not use the dedicated pentagon_app role with a strong non-loopback credential.
 - Production migration startup requires a separate pentagon_migrator credential and a distinct password.
 - Production access-token expiry is capped at 30 minutes.
+- Access JWTs carry a session identifier (`sid`) backed by a per-login `auth_sessions` row. Authenticated API requests require the row to be active and unexpired; the server-side logout endpoint revokes only that login, leaving other concurrent sessions intact.
+- Migration `0007_auth_sessions` adds the session registry, expiry/user indexes and PostgreSQL row-level policy. PostgreSQL integration coverage verifies independent logins and immediate rejection of a revoked session.
 - Unit tests cover accepted and rejected production configuration.
 - Production configuration and deployment prerequisites are documented separately from the local development workflow.
 
 ## 5. Remaining production gates
 
-- Session lifecycle: refresh-token rotation, session revocation, MFA and account recovery.
+- Session lifecycle remaining work: refresh-token rotation and reuse detection, MFA/passkeys, account recovery and privileged step-up. Per-login server-side revocation is implemented.
 - Login/API rate limiting and abuse protection.
 - Disposable per-run execution isolation, network egress allowlisting and enforceable provider/token/cost budgets.
 - Provider gateway expansion, failover and invoice reconciliation.
