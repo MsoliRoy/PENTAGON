@@ -1,5 +1,6 @@
 from uuid import uuid4
 
+import jwt
 import pytest
 
 from pentagon.core.security import (
@@ -32,5 +33,5 @@ def test_access_token_round_trip() -> None:
 
 def test_tampered_access_token_is_rejected() -> None:
     token, _ = create_access_token(uuid4())
-    with pytest.raises(Exception):
+    with pytest.raises(jwt.InvalidTokenError):
         decode_access_token(token + "tampered")
