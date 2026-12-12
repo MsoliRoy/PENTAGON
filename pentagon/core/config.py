@@ -1,4 +1,5 @@
 import urllib.parse
+
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
