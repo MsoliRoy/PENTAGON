@@ -45,6 +45,42 @@ def redact_sensitive_text(value: str) -> str:
     return value
 
 
+def _clip_utf8(value: str, maximum_bytes: int) -> str:
+    return value.encode("utf-8")[:maximum_bytes].decode("utf-8", errors="ignore")
+
+
+def _bounded_output(result: AdvisoryResult) -> dict[str, object]:
+    output: dict[str, object] = {
+        "summary": _clip_utf8(redact_sensitive_text(result.summary), 3500),
+        "findings": [
+            _clip_utf8(redact_sensitive_text(item), 1000)
+            for item in result.findings[:10]
+        ],
+        "recommendations": [
+            _clip_utf8(redact_sensitive_text(item), 1000)
+            for item in result.recommendations[:10]
+        ],
+        "limitations": _clip_utf8(redact_sensitive_text(result.limitations), 1000),
+    }
+
+    def encoded_size() -> int:
+        return len(
+            json.dumps(output, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        )
+
+    while encoded_size() > 24 * 1024 and output["recommendations"]:
+        output["recommendations"].pop()
+    while encoded_size() > 24 * 1024 and output["findings"]:
+        output["findings"].pop()
+    while encoded_size() > 24 * 1024 and output["limitations"]:
+        output["limitations"] = _clip_utf8(output["limitations"], 500)
+    while encoded_size() > 24 * 1024 and len(output["summary"]) > 256:
+        output["summary"] = _clip_utf8(output["summary"], len(output["summary"].encode("utf-8")) // 2)
+    if encoded_size() > 24 * 1024:
+        raise ProviderError("model_output_too_large", False)
+    return output
+
+
 class OllamaProvider:
     """Ollama chat adapter. It intentionally never supplies tool definitions."""
 
@@ -133,13 +169,4 @@ class OllamaProvider:
         except (KeyError, TypeError, ValueError, ValidationError):
             raise ProviderError("model_invalid_response", False) from None
 
-        output = result.model_dump()
-        output["summary"] = redact_sensitive_text(output["summary"])
-        output["findings"] = [
-            redact_sensitive_text(item)[:1000] for item in output["findings"]
-        ]
-        output["recommendations"] = [
-            redact_sensitive_text(item)[:1000] for item in output["recommendations"]
-        ]
-        output["limitations"] = redact_sensitive_text(output["limitations"])
-        return output
+        return _bounded_output(result)
