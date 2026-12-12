@@ -14,19 +14,20 @@ PENTAGON is the central intelligence, orchestration and execution-control platfo
 
 ## Implementation status
 
-This repository is being bootstrapped from an empty GitHub repository. The first engineering slice is the secure foundation: identity, verified organisation/workspace context, permissions, PostgreSQL migrations, tenant isolation and health/readiness checks.
+The repository began empty. Phase 1 is being implemented on `feat/phase-1-foundation`. The initial backend foundation includes identity, verified organisation/workspace context, permissions, PostgreSQL migrations, tenant isolation, health/readiness endpoints, tests and CI.
 
-No production functionality should be inferred from the architecture documents alone.
+The current scope is a secure foundation, not a complete autonomous agent platform or production release. See the [implementation audit](docs/engineering/IMPLEMENTATION_AUDIT.md) for what is implemented and what remains unverified.
 
 ## Architecture documentation
 
-- `docs/architecture/PENTAGON_Engineering_Master_Specification.md`
-- `docs/architecture/PENTAGON_Engineering_Implementation_Pack_v1.md`
-- `docs/engineering/IMPLEMENTATION_AUDIT.md` (to be produced during repository reconnaissance)
+- [Architecture baseline](docs/architecture/PENTAGON_Architecture_Baseline.md)
+- [Engineering master specification](docs/architecture/PENTAGON_Engineering_Master_Specification.md)
+- [Engineering implementation pack](docs/architecture/PENTAGON_Engineering_Implementation_Pack_v1.md)
+- [Implementation audit](docs/engineering/IMPLEMENTATION_AUDIT.md)
 
 ## Development
 
-The initial API scaffold will use Python, FastAPI, Pydantic, SQLAlchemy and PostgreSQL. See `.env.example` and `compose.yaml` once the Phase 1 foundation is added.
+The initial API uses Python, FastAPI, Pydantic, SQLAlchemy and PostgreSQL. Copy `.env.example` to `.env`, replace all development secrets, then use `compose.yaml` for local development.
 
 ## Security baseline
 
