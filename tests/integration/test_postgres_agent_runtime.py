@@ -326,10 +326,20 @@ async def test_agent_run_requires_approval_and_uses_scoped_worker_lease() -> Non
             completed = await client.post(
                 f"/api/v1/runtime/runs/{run['id']}/complete",
                 headers=worker_headers,
-                json={**lease, "output_payload": {"summary": "Advisory run completed."}},
+                json={**lease, "output_payload": {"summary": "Advisory run completed.", "provider": "ollama", "model": "qwen2.5:0.5b", "usage": {"prompt_tokens": 18, "completion_tokens": 31}, "latency_ms": 850}},
             )
             assert completed.status_code == 200
             assert completed.json()["status"] == "succeeded"
+
+            usage_events = await client.get(
+                "/api/v1/runtime/usage",
+                headers=requester_headers,
+            )
+            assert usage_events.status_code == 200
+            usage_record = next(item for item in usage_events.json() if item["run_id"] == run["id"])
+            assert usage_record["prompt_tokens"] == 18
+            assert usage_record["completion_tokens"] == 31
+            assert usage_record["provider"] == "ollama"
 
             run_events = await client.get(
                 f"/api/v1/runtime/runs/{run['id']}/events",

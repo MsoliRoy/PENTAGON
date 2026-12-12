@@ -15,11 +15,12 @@ from pentagon.core.request_context import RequestContext
 from pentagon.governance.approval_models import ApprovalRequest, PolicyRule
 from pentagon.governance.service import record_event
 from pentagon.identity.dependencies import require_permission
-from pentagon.runtime.models import AgentRun, AgentRunEvent, WorkerCredential
+from pentagon.runtime.models import AgentRun, AgentRunEvent, ModelUsageEvent, WorkerCredential
 from pentagon.runtime.schemas import (
     AgentRunCreate,
     AgentRunEventRead,
     AgentRunRead,
+    ModelUsageEventRead,
     WorkerClaimedRun,
     WorkerClaimRequest,
     WorkerClaimResponse,
@@ -32,6 +33,7 @@ from pentagon.runtime.schemas import (
     WorkerHeartbeatResponse,
     WorkerLeaseRequest,
     WorkerPrincipal,
+    ModelUsageEventRead,
 )
 from pentagon.runtime.service import (
     approval_payload_for_run,
@@ -508,6 +510,24 @@ async def create_agent_run(
     return response
 
 
+@router.get("/runtime/usage", response_model=list[ModelUsageEventRead])
+async def list_model_usage_events(
+    limit: int = Query(default=100, ge=1, le=500),
+    context: RequestContext = Depends(require_permission("agent.run.read")),
+    session: AsyncSession = Depends(get_session),
+) -> list[ModelUsageEvent]:
+    statement = (
+        select(ModelUsageEvent)
+        .where(
+            ModelUsageEvent.organisation_id == context.organisation_id,
+            ModelUsageEvent.workspace_id == context.workspace_id,
+        )
+        .order_by(ModelUsageEvent.created_at.desc())
+        .limit(limit)
+    )
+    return list((await session.scalars(statement)).all())
+
+
 @router.get("/runtime/runs", response_model=list[AgentRunRead])
 async def list_agent_runs(
     run_status: str | None = Query(default=None, alias="status", max_length=24),
@@ -891,6 +911,47 @@ async def complete_agent_run(
                 raise HTTPException(status_code=422, detail="Run output must be strict JSON.") from None
             if len(output_json.encode("utf-8")) > 32768:
                 raise HTTPException(status_code=413, detail="Run output exceeds the 32 KiB limit.")
+            usage = payload.output_payload.get("usage")
+            provider_name = payload.output_payload.get("provider")
+            model_name = payload.output_payload.get("model")
+            latency_ms = payload.output_payload.get("latency_ms")
+            if (
+                not isinstance(usage, dict)
+                or not isinstance(provider_name, str)
+                or not provider_name
+                or not isinstance(model_name, str)
+                or not model_name
+                or not isinstance(usage.get("prompt_tokens"), int)
+                or isinstance(usage.get("prompt_tokens"), bool)
+                or not isinstance(usage.get("completion_tokens"), int)
+                or isinstance(usage.get("completion_tokens"), bool)
+                or not isinstance(latency_ms, int)
+                or isinstance(latency_ms, bool)
+                or usage["prompt_tokens"] < 0
+                or usage["completion_tokens"] < 0
+                or latency_ms < 0
+                or usage["prompt_tokens"] > 10000000
+                or usage["completion_tokens"] > 10000000
+                or latency_ms > 3600000
+            ):
+                raise HTTPException(
+                    status_code=422,
+                    detail="A completed advisory run must include valid provider usage metadata.",
+                )
+            session.add(
+                ModelUsageEvent(
+                    organisation_id=run.organisation_id,
+                    workspace_id=run.workspace_id,
+                    run_id=run.id,
+                    agent_id=run.agent_id,
+                    provider=provider_name[:80],
+                    model=model_name[:160],
+                    prompt_tokens=usage["prompt_tokens"],
+                    completion_tokens=usage["completion_tokens"],
+                    latency_ms=latency_ms,
+                    source="worker_reported",
+                )
+            )
             run.status = "succeeded"
             run.output_payload = payload.output_payload
             run.completed_at = now

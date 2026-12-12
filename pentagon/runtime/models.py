@@ -142,3 +142,39 @@ class AgentRunEvent(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class ModelUsageEvent(Base):
+    __tablename__ = "model_usage_events"
+    __table_args__ = (
+        UniqueConstraint("run_id", name="uq_model_usage_run"),
+        CheckConstraint(
+            "prompt_tokens >= 0 AND completion_tokens >= 0 AND latency_ms >= 0",
+            name="ck_model_usage_nonnegative",
+        ),
+        Index("ix_model_usage_workspace_created", "workspace_id", "created_at"),
+        Index("ix_model_usage_agent_created", "agent_id", "created_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    organisation_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organisations.id"), nullable=False
+    )
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("workspaces.id"), nullable=False
+    )
+    run_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("agent_runs.id"), nullable=False
+    )
+    agent_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("agents.id"), nullable=False
+    )
+    provider: Mapped[str] = mapped_column(String(80), nullable=False)
+    model: Mapped[str] = mapped_column(String(160), nullable=False)
+    prompt_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
+    completion_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    source: Mapped[str] = mapped_column(String(40), nullable=False, default="worker_reported")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

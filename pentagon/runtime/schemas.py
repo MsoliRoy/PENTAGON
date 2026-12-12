@@ -168,3 +168,18 @@ class WorkerFailRequest(WorkerLeaseRequest):
     error_code: str = Field(min_length=2, max_length=80, pattern=r"^[a-zA-Z0-9_.-]+$")
     message: str = Field(min_length=2, max_length=1000)
     retryable: bool = False
+
+
+class ModelUsageEventRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    run_id: UUID
+    agent_id: UUID
+    provider: str
+    model: str
+    prompt_tokens: int
+    completion_tokens: int
+    latency_ms: int
+    source: str
+    created_at: datetime
