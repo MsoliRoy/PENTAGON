@@ -1,14 +1,22 @@
-from uuid import UUID
+from datetime import UTC, datetime, timedelta
+from uuid import UUID, uuid4
 
+import jwt
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from pentagon.core.database import get_session
 from pentagon.core.request_context import RequestContext
-from pentagon.core.security import create_access_token, verify_password
+from pentagon.core.security import (
+    create_access_token,
+    decode_access_token_claims,
+    verify_password,
+)
 from pentagon.identity.dependencies import get_current_user, get_request_context
 from pentagon.identity.models import (
+    AuthSession,
     Organisation,
     OrganisationMembership,
     User,
@@ -25,6 +33,15 @@ from pentagon.identity.schemas import (
 )
 
 router = APIRouter(tags=["identity"])
+_bearer = HTTPBearer(auto_error=False)
+
+
+async def _set_auth_user_scope(session: AsyncSession, user_id: UUID) -> None:
+    if session.get_bind().dialect.name == "postgresql":
+        await session.execute(
+            text("SELECT set_config('app.user_id', :user_id, true)"),
+            {"user_id": str(user_id)},
+        )
 
 
 @router.post("/auth/token", response_model=TokenResponse)
@@ -35,8 +52,6 @@ async def issue_token(
     email = payload.email.strip().lower()
 
     if session.get_bind().dialect.name == "postgresql":
-        # This SECURITY DEFINER function exposes only the one credential record
-        # needed for authentication; ordinary users-table reads remain RLS-scoped.
         result = await session.execute(
             text(
                 "SELECT id, email, display_name, password_hash, is_active "
@@ -57,7 +72,6 @@ async def issue_token(
             )
         user_id = UUID(str(user["id"]))
     else:
-        # SQLite fallback is used only in the fast API test suite.
         user = await session.scalar(select(User).where(User.email == email))
         if (
             user is None
@@ -71,8 +85,41 @@ async def issue_token(
             )
         user_id = user.id
 
-    token, expires_in = create_access_token(user_id)
+    session_id = uuid4()
+    token, expires_in = create_access_token(user_id, session_id)
+    expires_at = datetime.now(UTC) + timedelta(seconds=expires_in)
+    await _set_auth_user_scope(session, user_id)
+    session.add(AuthSession(id=session_id, user_id=user_id, expires_at=expires_at))
+    await session.commit()
     return TokenResponse(access_token=token, expires_in=expires_in)
+
+
+@router.post("/auth/logout")
+async def revoke_session(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, bool]:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        return {"revoked": False}
+    try:
+        user_id, session_id = decode_access_token_claims(credentials.credentials)
+    except (jwt.InvalidTokenError, ValueError, TypeError):
+        return {"revoked": False}
+
+    await _set_auth_user_scope(session, user_id)
+    auth_session = await session.scalar(
+        select(AuthSession)
+        .where(AuthSession.id == session_id, AuthSession.user_id == user_id)
+        .with_for_update()
+    )
+    if auth_session is None:
+        return {"revoked": False}
+
+    if auth_session.revoked_at is None:
+        auth_session.revoked_at = datetime.now(UTC)
+        auth_session.revoke_reason = "logout"
+        await session.commit()
+    return {"revoked": True}
 
 
 @router.get("/me", response_model=UserRead)
