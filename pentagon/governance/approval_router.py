@@ -47,6 +47,8 @@ def _to_approval_read(request: ApprovalRequest, decisions: list[ApprovalDecision
         payload_hash=request.payload_hash,
         risk_level=request.risk_level,
         required_approvals=request.required_approvals,
+        approver_roles_snapshot=request.approver_roles_snapshot,
+        allow_requester_approval_snapshot=request.allow_requester_approval_snapshot,
         status=request.status,
         expires_at=request.expires_at,
         created_at=request.created_at,
@@ -253,6 +255,8 @@ async def create_approval_request(
         payload_hash=digest,
         risk_level=rule.risk_level,
         required_approvals=rule.required_approvals,
+        approver_roles_snapshot=rule.approver_roles,
+        allow_requester_approval_snapshot=rule.allow_requester_approval,
         status="pending",
         expires_at=now + timedelta(minutes=rule.approval_ttl_minutes),
     )
@@ -308,10 +312,10 @@ async def decide_approval_request(
         raise HTTPException(status_code=409, detail="Approval request has expired.")
     if _payload_digest(request.action_payload) != request.payload_hash:
         raise HTTPException(status_code=409, detail="Approval payload integrity check failed.")
-    if request.requested_by == context.user_id and not rule.allow_requester_approval:
+    if request.requested_by == context.user_id and not request.allow_requester_approval_snapshot:
         raise HTTPException(status_code=403, detail="The requester cannot approve their own request.")
     roles = {context.organisation_role, context.workspace_role}
-    if not roles.intersection(rule.approver_roles):
+    if not roles.intersection(request.approver_roles_snapshot):
         raise HTTPException(status_code=403, detail="The current role is not an authorised approver.")
     already_decided = await session.scalar(select(ApprovalDecision.id).where(
         ApprovalDecision.approval_request_id == request.id,

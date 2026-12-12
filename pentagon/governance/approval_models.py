@@ -3,7 +3,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import (
     JSON, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String,
-    Text, Uuid, UniqueConstraint, func,
+    Uuid, UniqueConstraint, func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -61,6 +61,8 @@ class ApprovalRequest(Base):
     payload_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     risk_level: Mapped[str] = mapped_column(String(16), nullable=False)
     required_approvals: Mapped[int] = mapped_column(Integer, nullable=False)
+    approver_roles_snapshot: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    allow_requester_approval_snapshot: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="pending")
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())

@@ -57,6 +57,8 @@ def upgrade() -> None:
         sa.Column("payload_hash", sa.String(64), nullable=False),
         sa.Column("risk_level", sa.String(16), nullable=False),
         sa.Column("required_approvals", sa.Integer(), nullable=False),
+        sa.Column("approver_roles_snapshot", sa.JSON(), nullable=False, server_default=sa.text("'[]'::json")),
+        sa.Column("allow_requester_approval_snapshot", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column("status", sa.String(24), nullable=False, server_default="pending"),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=now),

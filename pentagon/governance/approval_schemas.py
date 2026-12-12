@@ -92,6 +92,8 @@ class ApprovalRequestRead(BaseModel):
     payload_hash: str
     risk_level: str
     required_approvals: int
+    approver_roles_snapshot: list[str]
+    allow_requester_approval_snapshot: bool
     status: str
     expires_at: datetime
     created_at: datetime
