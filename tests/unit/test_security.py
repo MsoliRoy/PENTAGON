@@ -6,6 +6,9 @@ import pytest
 from pentagon.core.security import (
     create_access_token,
     decode_access_token,
+    create_refresh_token,
+    hash_refresh_token,
+    parse_refresh_token,
     hash_password,
     verify_password,
 )
@@ -35,3 +38,13 @@ def test_tampered_access_token_is_rejected() -> None:
     token, _ = create_access_token(uuid4())
     with pytest.raises(jwt.InvalidTokenError):
         decode_access_token(token + "tampered")
+
+
+def test_refresh_tokens_are_session_bound_and_only_digest_is_persisted() -> None:
+    session_id = uuid4()
+    token = create_refresh_token(session_id)
+    assert parse_refresh_token(token) == session_id
+    assert hash_refresh_token(token) != token
+    assert len(hash_refresh_token(token)) == 64
+    assert parse_refresh_token(token + "tampered") is None
+    assert parse_refresh_token("not-a-refresh-token") is None

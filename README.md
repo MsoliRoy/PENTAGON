@@ -46,6 +46,7 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 - [Phase 5 agent run control plane](docs/engineering/PHASE_5_AGENT_RUN_CONTROL.md)
 - [Phase 6 advisory worker](docs/engineering/PHASE_6_ADVISORY_WORKER.md)
 - [Production configuration and deployment gate](docs/engineering/PRODUCTION_CONFIGURATION.md)
+- [Phase 8 refresh-token lifecycle](docs/engineering/PHASE_8_REFRESH_TOKENS.md)
 - [Implementation audit](docs/engineering/IMPLEMENTATION_AUDIT.md)
 
 ## Development
@@ -75,7 +76,7 @@ The API and web services bind to loopback. Put a TLS-terminating reverse proxy i
 - Model output, action payloads and agent tool arguments are untrusted input.
 - Approval is not a command to execute: the worker revalidates authority for each run transition and returns advisory output only; no side-effecting tools are enabled.
 
-**Not production-ready.** Remaining gates include refresh-token rotation, revocation, MFA and account recovery; rate limiting; disposable per-run isolation and egress controls; enforced provider/token/cost budgets; a managed secrets and TLS lifecycle; monitoring and alerting; encrypted backups and tested recovery; and independent security review/penetration testing.
+**Not production-ready.** Per-session revocation and refresh-token rotation with reuse-triggered session revocation are implemented. Remaining gates include MFA and account recovery; rate limiting; disposable per-run isolation and egress controls; enforced provider/token/cost budgets; a managed secrets and TLS lifecycle; monitoring and alerting; encrypted backups and tested recovery; and independent security review/penetration testing.
 
 ## License
 

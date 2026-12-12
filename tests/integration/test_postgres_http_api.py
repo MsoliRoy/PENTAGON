@@ -170,6 +170,24 @@ async def test_postgres_http_authentication_and_workspace_scope() -> None:
             )
             assert cross_workspace.status_code == 403
 
+            original_refresh_token = login.json()["refresh_token"]
+            rotated = await client.post(
+                "/api/v1/auth/refresh",
+                json={"refresh_token": original_refresh_token},
+            )
+            assert rotated.status_code == 200
+            assert rotated.json()["refresh_token"] != original_refresh_token
+            rotated_access = rotated.json()["access_token"]
+            rotated_headers = {"Authorization": f"Bearer {rotated_access}"}
+            assert (await client.get("/api/v1/me", headers=rotated_headers)).status_code == 200
+
+            replay = await client.post(
+                "/api/v1/auth/refresh",
+                json={"refresh_token": original_refresh_token},
+            )
+            assert replay.status_code == 401
+            assert (await client.get("/api/v1/me", headers=rotated_headers)).status_code == 401
+
             second_login = await client.post(
                 "/api/v1/auth/token",
                 json={"email": email_a, "password": password},
