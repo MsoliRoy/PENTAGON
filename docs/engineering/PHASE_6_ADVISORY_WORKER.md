@@ -23,6 +23,8 @@ The provider sends JSON-mode chat requests without a tools definition. It valida
 ## Bounded operation
 
 - Provider timeout is configurable from 10 to 600 seconds; default 120 seconds.
+- Ollama generation is capped by num_predict; configurable from 128 to 4096 tokens, default 1024.
+- Heartbeats are limited to 5–30 seconds against the fixed 60-second worker lease.
 - Worker polling is configurable from 1 to 60 seconds; default 3 seconds.
 - Worker heartbeats default to every 20 seconds against a 60-second lease.
 - Runs retain the control-plane attempt limit and hard deadline.
