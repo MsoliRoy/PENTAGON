@@ -5,7 +5,6 @@ Revises:
 """
 from alembic import op
 import sqlalchemy as sa
-from sqlalchemy.dialects import postgresql
 
 revision = "0001_identity_scope"
 down_revision = None
@@ -31,7 +30,6 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.UniqueConstraint("email", name="uq_users_email"),
     )
-    op.create_index("ix_users_email", "users", ["email"], unique=True)
 
     op.create_table(
         "organisations",
@@ -141,5 +139,4 @@ def downgrade() -> None:
     op.drop_table("organisation_memberships")
     op.drop_table("workspaces")
     op.drop_table("organisations")
-    op.drop_index("ix_users_email", table_name="users")
     op.drop_table("users")
