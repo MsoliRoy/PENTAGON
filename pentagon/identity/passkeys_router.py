@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from webauthn import (
@@ -20,6 +20,7 @@ from webauthn import (
 )
 from webauthn.helpers.structs import (
     AuthenticatorSelectionCriteria,
+    AuthenticatorTransport,
     PublicKeyCredentialDescriptor,
     ResidentKeyRequirement,
     UserVerificationRequirement,
@@ -56,6 +57,7 @@ class PasskeyRead(BaseModel):
     last_used_at: datetime | None
     device_type: str
     backed_up: bool
+    credential_id: str
 
 
 def _b64url(value: bytes) -> str:
@@ -64,6 +66,14 @@ def _b64url(value: bytes) -> str:
 
 def _json_options(options: object) -> dict[str, Any]:
     return json.loads(options_to_json(options))
+
+
+async def _set_user_scope(session: AsyncSession, user_id: UUID) -> None:
+    if session.get_bind().dialect.name == "postgresql":
+        await session.execute(
+            text("SELECT set_config('app.user_id', :user_id, true)"),
+            {"user_id": str(user_id)},
+        )
 
 
 async def _current_auth_session(
@@ -116,6 +126,7 @@ async def _consume_challenge(
     challenge.consumed_at = datetime.now(UTC)
     encoded_challenge = challenge.challenge
     await session.commit()
+    await _set_user_scope(session, user.id)
     try:
         return base64url_to_bytes(encoded_challenge)
     except Exception:
@@ -163,7 +174,7 @@ async def reauthenticate(
 async def list_passkeys(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
-) -> list[PasskeyCredential]:
+) -> list[PasskeyRead]:
     records = await session.scalars(
         select(PasskeyCredential)
         .where(
@@ -172,7 +183,18 @@ async def list_passkeys(
         )
         .order_by(PasskeyCredential.created_at.desc())
     )
-    return list(records.all())
+    return [
+        PasskeyRead(
+            id=item.id,
+            name=item.name,
+            created_at=item.created_at,
+            last_used_at=item.last_used_at,
+            device_type=item.device_type,
+            backed_up=item.backed_up,
+            credential_id=_b64url(item.credential_id),
+        )
+        for item in records.all()
+    ]
 
 
 @router.post("/auth/passkeys/registration/options")
@@ -264,6 +286,7 @@ async def verify_registration(
         device_type=str(device_type),
         backed_up=verification.credential_backed_up,
         name=payload.name.strip() or "Passkey",
+        created_at=datetime.now(UTC),
     )
     session.add(record)
     try:
@@ -308,7 +331,7 @@ async def authentication_options(
         allow_credentials=[
             PublicKeyCredentialDescriptor(
                 id=item.credential_id,
-                transports=item.transports,
+                transports=[AuthenticatorTransport(value) for value in (item.transports or [])],
             )
             for item in credentials
         ],
@@ -332,7 +355,7 @@ async def verify_authentication(
     request: Request,
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
-) -> dict[str, bool]:
+) -> dict[str, Any]:
     auth_session = await _current_auth_session(request, user, session, lock=True)
     expected_challenge = await _consume_challenge(
         challenge_id=payload.challenge_id,
@@ -406,12 +429,12 @@ async def revoke_passkey(
         raise HTTPException(status_code=404, detail="Passkey not found.")
     if settings.require_mfa_for_sensitive_actions:
         active_count = await session.scalar(
-            select(PasskeyCredential.id).where(
+            select(func.count(PasskeyCredential.id)).where(
                 PasskeyCredential.user_id == user.id,
                 PasskeyCredential.revoked_at.is_(None),
             )
         )
-        if active_count == credential.id:
+        if active_count is not None and active_count <= 1:
             raise HTTPException(
                 status_code=409,
                 detail="Register a second passkey before removing the only active credential.",
