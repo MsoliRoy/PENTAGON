@@ -3,8 +3,8 @@
 Revision ID: 0001_identity_scope
 Revises:
 """
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0001_identity_scope"
 down_revision = None
@@ -27,7 +27,12 @@ def upgrade() -> None:
         sa.Column("password_hash", sa.String(length=512), nullable=False),
         sa.Column("is_platform_admin", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.true()),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            nullable=False,
+            server_default=sa.func.now(),
+        ),
         sa.UniqueConstraint("email", name="uq_users_email"),
     )
 
@@ -39,7 +44,12 @@ def upgrade() -> None:
         sa.Column("legal_name", sa.String(length=200), nullable=False),
         sa.Column("slug", sa.String(length=100), nullable=False),
         sa.Column("status", sa.String(length=32), nullable=False, server_default="active"),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            nullable=False,
+            server_default=sa.func.now(),
+        ),
         sa.UniqueConstraint("slug", name="uq_organisations_slug"),
     )
 
@@ -51,7 +61,12 @@ def upgrade() -> None:
         sa.Column("slug", sa.String(length=100), nullable=False),
         sa.Column("workspace_type", sa.String(length=32), nullable=False, server_default="general"),
         sa.Column("status", sa.String(length=32), nullable=False, server_default="active"),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            nullable=False,
+            server_default=sa.func.now(),
+        ),
         sa.UniqueConstraint("organisation_id", "slug", name="uq_workspace_org_slug"),
     )
     op.create_index("ix_workspaces_organisation_id", "workspaces", ["organisation_id"])
@@ -63,11 +78,24 @@ def upgrade() -> None:
         sa.Column("user_id", uuid_type, sa.ForeignKey("users.id"), nullable=False),
         sa.Column("role_key", sa.String(length=64), nullable=False),
         sa.Column("status", sa.String(length=32), nullable=False, server_default="active"),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            nullable=False,
+            server_default=sa.func.now(),
+        ),
         sa.UniqueConstraint("organisation_id", "user_id", name="uq_org_membership_user"),
     )
-    op.create_index("ix_organisation_memberships_organisation_id", "organisation_memberships", ["organisation_id"])
-    op.create_index("ix_organisation_memberships_user_id", "organisation_memberships", ["user_id"])
+    op.create_index(
+        "ix_organisation_memberships_organisation_id",
+        "organisation_memberships",
+        ["organisation_id"],
+    )
+    op.create_index(
+        "ix_organisation_memberships_user_id",
+        "organisation_memberships",
+        ["user_id"],
+    )
 
     op.create_table(
         "workspace_memberships",
@@ -76,11 +104,24 @@ def upgrade() -> None:
         sa.Column("user_id", uuid_type, sa.ForeignKey("users.id"), nullable=False),
         sa.Column("role_key", sa.String(length=64), nullable=False),
         sa.Column("status", sa.String(length=32), nullable=False, server_default="active"),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            nullable=False,
+            server_default=sa.func.now(),
+        ),
         sa.UniqueConstraint("workspace_id", "user_id", name="uq_workspace_membership_user"),
     )
-    op.create_index("ix_workspace_memberships_workspace_id", "workspace_memberships", ["workspace_id"])
-    op.create_index("ix_workspace_memberships_user_id", "workspace_memberships", ["user_id"])
+    op.create_index(
+        "ix_workspace_memberships_workspace_id",
+        "workspace_memberships",
+        ["workspace_id"],
+    )
+    op.create_index(
+        "ix_workspace_memberships_user_id",
+        "workspace_memberships",
+        ["user_id"],
+    )
 
     if bind.dialect.name == "postgresql":
         for table in (
