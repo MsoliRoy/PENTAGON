@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -73,7 +75,7 @@ async def list_organisations(
     response_model=list[WorkspaceRead],
 )
 async def list_workspaces(
-    organisation_id: str,
+    organisation_id: UUID,
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> list[Workspace]:
