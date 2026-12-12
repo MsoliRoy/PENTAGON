@@ -28,15 +28,26 @@ export async function POST(request: NextRequest) {
   try {
     const upstream = await fetch(`${apiBaseUrl()}/api/v1/auth/token`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent": request.headers.get("user-agent")?.slice(0, 512) ?? "PENTAGON-Web",
+      },
       body: JSON.stringify({ email, password }),
       cache: "no-store",
     });
 
     if (!upstream.ok) {
+      const status = upstream.status === 401 || upstream.status === 429 ? upstream.status : 502;
+      const retryAfter = upstream.headers.get("retry-after");
       return NextResponse.json(
-        { message: upstream.status === 401 ? "Email or password is incorrect." : "Authentication is temporarily unavailable." },
-        { status: upstream.status === 401 ? 401 : 502 },
+        {
+          message: status === 401
+            ? "Email or password is incorrect."
+            : status === 429
+              ? "Too many unsuccessful sign-in attempts. Try again later."
+              : "Authentication is temporarily unavailable.",
+        },
+        { status, headers: retryAfter ? { "Retry-After": retryAfter } : undefined },
       );
     }
 

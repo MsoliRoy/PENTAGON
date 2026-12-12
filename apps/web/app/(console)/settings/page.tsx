@@ -1,5 +1,6 @@
 import { Icon } from "@/components/icon";
 import { PasskeyManager } from "@/components/passkey-manager";
+import { SessionManager } from "@/components/session-manager";
 import { getServerSession } from "@/lib/server-api";
 
 export const metadata = { title: "Settings" };
@@ -45,6 +46,7 @@ export default async function SettingsPage() {
       </section>
 
       <PasskeyManager />
+      <SessionManager />
     </div>
   );
 }

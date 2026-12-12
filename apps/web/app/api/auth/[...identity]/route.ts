@@ -69,7 +69,7 @@ async function forward(request: Request, context: RouteContext): Promise<NextRes
   if (
     !identity?.length ||
     identity.some((part) => !/^[A-Za-z0-9_-]+$/.test(part)) ||
-    !(identity[0] === "reauth" || identity[0] === "passkeys")
+    !(identity[0] === "reauth" || identity[0] === "passkeys" || identity[0] === "recovery-codes" || identity[0] === "sessions")
   ) {
     return NextResponse.json({ detail: "Identity route not found." }, { status: 404 });
   }
@@ -79,6 +79,10 @@ async function forward(request: Request, context: RouteContext): Promise<NextRes
   const allowed =
     (route === "reauth" && method === "POST") ||
     (route === "passkeys" && method === "GET") ||
+    (route === "recovery-codes" && method === "POST") ||
+    (route === "recovery-codes/verify" && method === "POST") ||
+    (route === "sessions" && method === "GET") ||
+    (identity.length === 2 && identity[0] === "sessions" && method === "DELETE") ||
     (route === "passkeys/registration/options" && method === "POST") ||
     (route === "passkeys/registration/verify" && method === "POST") ||
     (route === "passkeys/authentication/options" && method === "POST") ||
@@ -145,6 +149,9 @@ async function forward(request: Request, context: RouteContext): Promise<NextRes
       headers: {
         "Content-Type": upstream.headers.get("content-type") ?? "application/json",
         "Cache-Control": "no-store",
+        ...(upstream.headers.get("retry-after")
+          ? { "Retry-After": upstream.headers.get("retry-after") as string }
+          : {}),
       },
     });
     if (rotated) attachCookies(response, rotated);

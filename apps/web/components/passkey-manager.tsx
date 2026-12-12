@@ -115,6 +115,7 @@ export function PasskeyManager() {
   const [verifiedUntil, setVerifiedUntil] = useState<string | null>(null);
   const [registrationStart, setRegistrationStart] = useState<CeremonyStart | null>(null);
   const [authenticationStart, setAuthenticationStart] = useState<CeremonyStart | null>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -235,6 +236,50 @@ export function PasskeyManager() {
     }
   }
 
+  async function generateRecoveryCodes() {
+    if (!window.confirm("Generate ten new one-time recovery codes? Any previous unused codes will be revoked.")) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const result = await api<{ codes: string[] }>("/api/auth/recovery-codes", "POST", {});
+      setRecoveryCodes(result.codes);
+      setMessage("Recovery codes generated. Save them offline now; they cannot be displayed again.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Recovery codes could not be generated.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function useRecoveryCode() {
+    const code = window.prompt("Enter one unused PENTAGON recovery code.");
+    if (!code) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await api("/api/auth/recovery-codes/verify", "POST", { code });
+      const until = new Date(Date.now() + 5 * 60 * 1000).toLocaleTimeString();
+      setVerifiedUntil(until);
+      setMessage(`Recovery code accepted. Sensitive actions are unlocked until approximately ${until}.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Recovery code verification failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copyRecoveryCodes() {
+    if (!recoveryCodes) return;
+    try {
+      await navigator.clipboard.writeText(recoveryCodes.join("\n"));
+      setMessage("Recovery codes copied. Store them in an offline password manager or secure vault.");
+    } catch {
+      setError("Clipboard access is unavailable. Select and copy the codes manually.");
+    }
+  }
+
   async function removePasskey(credentialId: string) {
     if (!window.confirm("Remove this passkey from the current account? Verify a passkey first.")) return;
     setBusy(true);
@@ -283,11 +328,27 @@ export function PasskeyManager() {
               Use passkey
             </button>
           )}
+          <button type="button" className="secondary-action" onClick={() => void generateRecoveryCodes()} disabled={busy || passkeys.length === 0}>
+            Generate recovery codes
+          </button>
+          <button type="button" className="secondary-action" onClick={() => void useRecoveryCode()} disabled={busy}>
+            Use recovery code
+          </button>
         </div>
       </div>
       {verifiedUntil && <p className="passkey-verified">Recent verification recorded. Approximate local expiry: {verifiedUntil}.</p>}
       {error && <p className="passkey-error" role="alert">{error}</p>}
       {message && <p className="passkey-message" role="status">{message}</p>}
+      {recoveryCodes && (
+        <div className="passkey-recovery-codes">
+          <p><strong>One-time recovery codes</strong> — save these now in an offline password manager or secure vault. They are shown only in this session.</p>
+          <pre>{recoveryCodes.join("\n")}</pre>
+          <div className="passkey-actions">
+            <button type="button" className="secondary-action" onClick={() => void copyRecoveryCodes()}>Copy codes</button>
+            <button type="button" className="secondary-action" onClick={() => setRecoveryCodes(null)}>Hide codes</button>
+          </div>
+        </div>
+      )}
       <div className="passkey-list">
         {passkeys.length === 0 ? (
           <div className="passkey-empty">No active passkeys registered for this account.</div>
@@ -305,7 +366,7 @@ export function PasskeyManager() {
           </div>
         ))}
       </div>
-      <p className="passkey-footnote">Sensitive permissions require verification within the last five minutes when production MFA enforcement is enabled. Keep at least two passkeys registered to protect against device loss.</p>
+      <p className="passkey-footnote">Sensitive permissions require verification within the last five minutes when production MFA enforcement is enabled. Generate and store recovery codes before device loss. Each recovery code works once.</p>
     </section>
   );
 }
