@@ -6,7 +6,9 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from pentagon.core.config import settings
 from pentagon.core.database import Base
+from pentagon.governance import models as governance_models  # noqa: F401
 from pentagon.identity import models as identity_models  # noqa: F401
+from pentagon.work import models as work_models  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:

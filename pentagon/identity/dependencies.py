@@ -9,19 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pentagon.core.database import get_session
 from pentagon.core.request_context import RequestContext
 from pentagon.core.security import decode_access_token
-from pentagon.identity.models import (
-    OrganisationMembership,
-    User,
-    Workspace,
-    WorkspaceMembership,
-)
-from pentagon.identity.permissions import permissions_for_roles
+from pentagon.identity.models import OrganisationMembership, User, Workspace, WorkspaceMembership
+from pentagon.identity.permissions import has_permission, permissions_for_roles
 
 _bearer = HTTPBearer(auto_error=False)
 
 
 async def _set_user_scope(session: AsyncSession, user_id: UUID) -> None:
-    # SQLite is used for fast tests; PostgreSQL enforces row-level security.
     if session.get_bind().dialect.name == "postgresql":
         await session.execute(
             text("SELECT set_config('app.user_id', :user_id, true)"),
@@ -48,7 +42,6 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         ) from None
 
-    # A valid signed token establishes the subject before the RLS-protected user lookup.
     await _set_user_scope(session, user_id)
     user = await session.get(User, user_id)
     if user is None or not user.is_active:
@@ -67,7 +60,6 @@ async def resolve_request_context(
     workspace_id: UUID,
 ) -> RequestContext:
     await _set_user_scope(session, current_user.id)
-
     org_membership = await session.scalar(
         select(OrganisationMembership).where(
             OrganisationMembership.organisation_id == organisation_id,
@@ -108,7 +100,6 @@ async def resolve_request_context(
     roles = {org_membership.role_key, workspace_membership.role_key}
     if current_user.is_platform_admin:
         roles.add("platform_admin")
-
     return RequestContext(
         user_id=current_user.id,
         organisation_id=organisation_id,
@@ -131,12 +122,21 @@ async def get_request_context(
             detail="Active organisation and workspace headers are required.",
         )
     try:
-        org_id = UUID(organisation_id)
-        ws_id = UUID(workspace_id)
+        org_id, ws_id = UUID(organisation_id), UUID(workspace_id)
     except ValueError:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid organisation or workspace identifier.",
         ) from None
-
     return await resolve_request_context(current_user, session, org_id, ws_id)
+
+
+def require_permission(permission: str):
+    async def dependency(
+        context: RequestContext = Depends(get_request_context),
+    ) -> RequestContext:
+        if not has_permission(context.permissions, permission):
+            raise HTTPException(status_code=403, detail="Permission denied.")
+        return context
+
+    return dependency

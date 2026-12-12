@@ -1,17 +1,23 @@
 from fastapi import FastAPI
 
 from pentagon.core.config import settings
+from pentagon.governance.router import router as audit_router
 from pentagon.health.router import router as health_router
 from pentagon.identity.router import router as identity_router
+from pentagon.work.agents_router import router as agents_router
+from pentagon.work.objectives_router import router as objectives_router
 
 
 def create_app() -> FastAPI:
     app = FastAPI(
         title=settings.app_name,
-        version="0.1.0",
+        version="0.2.0",
         docs_url="/docs" if settings.environment != "production" else None,
         redoc_url="/redoc" if settings.environment != "production" else None,
     )
     app.include_router(health_router)
     app.include_router(identity_router, prefix=settings.api_prefix)
+    app.include_router(objectives_router, prefix=settings.api_prefix)
+    app.include_router(agents_router, prefix=settings.api_prefix)
+    app.include_router(audit_router, prefix=settings.api_prefix)
     return app
