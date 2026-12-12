@@ -281,6 +281,13 @@ async def test_agent_run_requires_approval_and_uses_scoped_worker_lease() -> Non
             assert second_claim.status_code == 200
             assert second_claim.json()["run"] is None
 
+            wrong_instance = await client.post(
+                f"/api/v1/runtime/runs/{run['id']}/start",
+                headers=worker_headers,
+                json={"worker_instance_id": "different-worker", "lease_token": lease["lease_token"]},
+            )
+            assert wrong_instance.status_code == 409
+
             started = await client.post(
                 f"/api/v1/runtime/runs/{run['id']}/start",
                 headers=worker_headers,
@@ -312,8 +319,45 @@ async def test_agent_run_requires_approval_and_uses_scoped_worker_lease() -> Non
             assert completed.status_code == 200
             assert completed.json()["status"] == "succeeded"
 
+            run_events = await client.get(
+                f"/api/v1/runtime/runs/{run['id']}/events",
+                headers=requester_headers,
+            )
+            assert run_events.status_code == 200
+            assert {event["event_type"] for event in run_events.json()} >= {
+                "agent_run.requested",
+                "agent_run.approved_and_queued",
+                "agent_run.claimed",
+                "agent_run.started",
+                "agent_run.heartbeat",
+                "agent_run.succeeded",
+            }
+
             still_queued_task = await connectionless_task_status(client, task_id, requester_headers)
             assert still_queued_task == "queued"
+
+            second_run = await client.post(
+                "/api/v1/runtime/runs",
+                headers=requester_headers,
+                json={
+                    **run_payload,
+                    "idempotency_key": f"ci-cancel-{suffix}",
+                },
+            )
+            assert second_run.status_code == 201
+            assert second_run.json()["status"] == "awaiting_approval"
+            cancelled_run = await client.post(
+                f"/api/v1/runtime/runs/{second_run.json()['id']}/cancel",
+                headers=requester_headers,
+            )
+            assert cancelled_run.status_code == 200
+            assert cancelled_run.json()["status"] == "cancelled"
+            cancelled_approval = await client.get(
+                f"/api/v1/approvals/{second_run.json()['approval_request_id']}",
+                headers=requester_headers,
+            )
+            assert cancelled_approval.status_code == 200
+            assert cancelled_approval.json()["status"] == "cancelled"
 
             revoke = await client.patch(
                 f"/api/v1/runtime/workers/{credential_response.json()['id']}",
