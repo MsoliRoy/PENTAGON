@@ -62,7 +62,7 @@ The command centre is served at http://127.0.0.1:3000. The FastAPI service is av
 
 ## Production configuration
 
-Set ENVIRONMENT=production and supply separate unique values for PENTAGON_DB_PASSWORD, PENTAGON_APP_DB_PASSWORD and JWT_SECRET_KEY through the deployment secret source. Production startup rejects placeholders, loopback database endpoints, a non-pentagon_app API database role, missing or shared migration credentials, and access-token lifetimes above 30 minutes. See Production Configuration.
+Set ENVIRONMENT=production and supply separate unique values for PENTAGON_DB_PASSWORD, PENTAGON_APP_DB_PASSWORD and JWT_SECRET_KEY through the deployment secret source. Production startup rejects placeholders, loopback database endpoints, a non-pentagon_app API database role, missing or shared migration credentials, access-token lifetimes above 30 minutes, an insecure or mismatched WebAuthn RP/origin, and disabled MFA enforcement for sensitive actions. See Production Configuration.
 
 The API and web services bind to loopback. Put a TLS-terminating reverse proxy in front of the command centre and keep the database and API private. Do not expose PostgreSQL or the FastAPI port directly to the internet.
 
