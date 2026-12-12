@@ -39,6 +39,7 @@ from pentagon.runtime.service import (
     digest_json,
     record_run_event,
     run_input_hash,
+    sync_run_for_approval,
 )
 from pentagon.work.models import Agent, Objective, Task
 
@@ -132,8 +133,21 @@ async def _validate_run_authority(
             ApprovalRequest.workspace_id == run.workspace_id,
         )
     )
-    if approval is None or approval.status != "approved" or approval.expires_at <= now:
-        return False, "approval_missing_expired_or_not_approved"
+    if approval is None:
+        return False, "approval_missing"
+    if approval.expires_at <= now and approval.status in {"pending", "approved"}:
+        approval.status = "expired"
+        approval.resolved_at = now
+        await sync_run_for_approval(session, approval, actor_user_id=None)
+        await record_run_event(
+            session,
+            run,
+            event_type="agent_run.approval_expired",
+            metadata={"approval_request_id": str(approval.id)},
+        )
+        return False, "approval_expired"
+    if approval.status != "approved":
+        return False, "approval_missing_or_not_approved"
     policy = await session.scalar(
         select(PolicyRule).where(
             PolicyRule.id == approval.policy_rule_id,
