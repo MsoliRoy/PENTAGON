@@ -22,6 +22,7 @@ from pentagon.governance.approval_schemas import (
 )
 from pentagon.governance.service import record_event
 from pentagon.identity.dependencies import require_permission
+from pentagon.runtime.service import sync_run_for_approval
 
 router = APIRouter(tags=["policy", "approvals"])
 
@@ -298,6 +299,7 @@ async def cancel_approval_request(
         )
     request.status = "cancelled"
     request.resolved_at = datetime.now(UTC)
+    await sync_run_for_approval(session, request, actor_user_id=context.user_id)
     await record_event(
         session, context, event_type="approval.cancelled",
         resource_type="approval_request", resource_id=request.id,
@@ -340,6 +342,7 @@ async def decide_approval_request(
     if rule is None or not rule.enabled or rule.effect != "require_approval":
         request.status = "cancelled"
         request.resolved_at = datetime.now(UTC)
+        await sync_run_for_approval(session, request, actor_user_id=context.user_id)
         await record_event(
             session, context, event_type="approval.invalidated",
             resource_type="approval_request", resource_id=request.id,
@@ -355,6 +358,7 @@ async def decide_approval_request(
     if request.expires_at <= now:
         request.status = "expired"
         request.resolved_at = now
+        await sync_run_for_approval(session, request, actor_user_id=context.user_id)
         await record_event(
             session, context, event_type="approval.expired",
             resource_type="approval_request", resource_id=request.id,
@@ -366,6 +370,7 @@ async def decide_approval_request(
     if _payload_digest(request.action_payload) != request.payload_hash:
         request.status = "cancelled"
         request.resolved_at = now
+        await sync_run_for_approval(session, request, actor_user_id=context.user_id)
         await record_event(
             session, context, event_type="approval.integrity_failed",
             resource_type="approval_request", resource_id=request.id,
@@ -410,6 +415,7 @@ async def decide_approval_request(
             request.status = "approved"
             request.resolved_at = now
 
+    await sync_run_for_approval(session, request, actor_user_id=context.user_id)
     await record_event(
         session, context, event_type=f"approval.{payload.decision}",
         resource_type="approval_request", resource_id=request.id,
