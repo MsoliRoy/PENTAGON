@@ -77,4 +77,4 @@ PENTAGON integrations must use authenticated APIs and scoped service identities.
 
 The first foundation release is not an autonomous agent platform and is not production-ready merely because the API starts. Acceptance requires automated tests, PostgreSQL RLS verification, secret management, backup/restore testing, deployment controls and documented operational procedures.
 
-See [the engineering master specification](PENTAGON_Engineering_Master_Specification.md), [the implementation pack](PENTAGON_Engineering_Implementation_Pack_v1.md), and [the phase-one repository audit](../engineering/IMPLEMENTATION_AUDIT.md).
+See the Phase 1 development guide and repository implementation audit.
