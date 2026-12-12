@@ -63,7 +63,7 @@ The `MsoliRoy/roy-ai-platform` repository documents Gateway 0.3.0 and an Ollama 
 
 Important current qualification limits:
 
-- The application policy registry currently has empty capability allowlists for all four applications.
+- The application policy registry currently has empty capability allowlists for all four applications. An open draft [Roy AI PR #18](https://github.com/MsoliRoy/roy-ai-platform/pull/18) proposes an OXCART-only, synthetic `integration_preview` route in an `evaluating` state. It explicitly leaves EVA, PENTAGON and HANAWI unauthorised, does not qualify the Qwen model and does not activate general-purpose agent traffic or live deployment. That draft is a useful first transport/capability test, not a gateway approval for PENTAGON.
 - The only listed model is the legacy `local/qwen2.5:0.5b` alias.
 - Capability routing is disabled for that legacy alias.
 - The registry explicitly records that strict quality qualification is not complete and that qualification tests found material arithmetic and policy-decision weaknesses.
