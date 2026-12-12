@@ -22,7 +22,7 @@ async def test_postgres_http_authentication_and_workspace_scope() -> None:
     suffix = uuid4().hex
     email_a = f"executive-{suffix}@example.test"
     email_b = f"other-{suffix}@example.test"
-    password = "PENTAGON-integration-password-2026"
+    password = f"test-login-{suffix}-credential"
     admin_engine = create_async_engine(admin_url)
     app = create_app()
 
@@ -191,4 +191,3 @@ async def test_postgres_http_authentication_and_workspace_scope() -> None:
                 {"a": user_a, "b": user_b},
             )
         await admin_engine.dispose()
-        await app.state  # Keep the app alive through the test; no connection override is used.
