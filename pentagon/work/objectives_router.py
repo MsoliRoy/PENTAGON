@@ -71,8 +71,6 @@ async def create_objective(
     )
     await session.flush()
     await session.refresh(objective)
-    await session.flush()
-    await session.refresh(objective)
     await session.commit()
     return objective
 
@@ -160,6 +158,8 @@ async def update_objective(
         resource_id=objective.id,
         metadata={"fields": sorted(changes)},
     )
+    await session.flush()
+    await session.refresh(objective)
     await session.commit()
     return objective
 
@@ -265,8 +265,6 @@ async def create_task(
     )
     await session.flush()
     await session.refresh(task)
-    await session.flush()
-    await session.refresh(task)
     await session.commit()
     return task
 
@@ -364,5 +362,7 @@ async def update_task(
         resource_id=task.id,
         metadata={"fields": sorted(changes)},
     )
+    await session.flush()
+    await session.refresh(task)
     await session.commit()
     return task

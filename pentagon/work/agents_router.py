@@ -86,8 +86,6 @@ async def register_agent(
     )
     await session.flush()
     await session.refresh(agent)
-    await session.flush()
-    await session.refresh(agent)
     await session.commit()
     return agent
 
@@ -134,5 +132,7 @@ async def update_agent(
         resource_id=agent.id,
         metadata={"fields": sorted(changes)},
     )
+    await session.flush()
+    await session.refresh(agent)
     await session.commit()
     return agent
