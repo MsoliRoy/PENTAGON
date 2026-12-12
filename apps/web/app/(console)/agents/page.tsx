@@ -1,4 +1,5 @@
 import { AgentRegistry } from "@/components/agent-registry";
+import { RuntimeOperations } from "@/components/runtime-operations";
 
 export const metadata = { title: "Agent workforce" };
 
@@ -14,6 +15,7 @@ export default function AgentsPage() {
         <span className="status-badge status-warning">Advisory only</span>
       </div>
       <AgentRegistry />
+      <RuntimeOperations />
     </div>
   );
 }

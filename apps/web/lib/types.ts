@@ -149,3 +149,57 @@ export interface ApprovalRequest {
   resolved_at: string | null;
   decisions: ApprovalDecision[];
 }
+
+export type AgentRunStatus = "awaiting_approval" | "queued" | "claimed" | "running" | "succeeded" | "failed" | "cancelled";
+
+export interface AgentRun {
+  id: string;
+  organisation_id: string;
+  workspace_id: string;
+  task_id: string;
+  agent_id: string;
+  requested_by: string;
+  approval_request_id: string | null;
+  idempotency_key: string;
+  status: AgentRunStatus;
+  input_payload: Record<string, unknown>;
+  input_hash: string;
+  output_payload: Record<string, unknown> | null;
+  attempt_count: number;
+  max_attempts: number;
+  max_runtime_seconds: number;
+  next_attempt_at: string | null;
+  hard_deadline_at: string;
+  worker_instance_id: string | null;
+  lease_expires_at: string | null;
+  heartbeat_at: string | null;
+  cancel_requested_at: string | null;
+  last_error_code: string | null;
+  last_error_message: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WorkerCredential {
+  id: string;
+  name: string;
+  is_active: boolean;
+  last_used_at: string | null;
+  created_at: string;
+}
+
+export interface WorkerCredentialCreated extends WorkerCredential {
+  token: string;
+}
+
+export interface AgentRunEvent {
+  id: string;
+  actor_user_id: string | null;
+  worker_credential_id: string | null;
+  worker_instance_id: string | null;
+  event_type: string;
+  metadata_json: Record<string, unknown>;
+  created_at: string;
+}
