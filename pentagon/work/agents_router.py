@@ -84,6 +84,8 @@ async def register_agent(
             "requested_tools_count": len(agent.requested_tools),
         },
     )
+    await session.flush()
+    await session.refresh(agent)
     await session.commit()
     return agent
 
