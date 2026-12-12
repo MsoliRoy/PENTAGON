@@ -31,6 +31,7 @@ def main() -> None:
         base_url=settings.model_base_url,
         model_name=settings.model_name,
         timeout_seconds=settings.request_timeout_seconds,
+        max_output_tokens=settings.max_output_tokens,
     )
     worker = AdvisoryWorker(settings=settings, client=client, provider=provider)
 
