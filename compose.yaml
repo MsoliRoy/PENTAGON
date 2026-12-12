@@ -46,6 +46,7 @@ services:
       JWT_ISSUER: ${JWT_ISSUER:-pentagon}
       JWT_AUDIENCE: ${JWT_AUDIENCE:-pentagon-api}
       ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-30}
+      REFRESH_TOKEN_DAYS: ${REFRESH_TOKEN_DAYS:-30}
     depends_on:
       db:
         condition: service_healthy

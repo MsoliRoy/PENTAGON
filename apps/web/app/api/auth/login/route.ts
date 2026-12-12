@@ -2,6 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { apiBaseUrl, SESSION_COOKIE } from "@/lib/server-api";
 
+const REFRESH_COOKIE = "pentagon_refresh";
+
+type TokenResponse = {
+  access_token: string;
+  expires_in: number;
+  refresh_token: string;
+  refresh_expires_in: number;
+};
+
 export async function POST(request: NextRequest) {
   let payload: { email?: string; password?: string };
   try {
@@ -31,18 +40,30 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const token = (await upstream.json()) as { access_token: string; expires_in: number };
-    if (!token.access_token || !Number.isFinite(token.expires_in)) {
+    const token = (await upstream.json()) as TokenResponse;
+    if (
+      !token.access_token ||
+      !Number.isFinite(token.expires_in) ||
+      !token.refresh_token ||
+      !Number.isFinite(token.refresh_expires_in)
+    ) {
       return NextResponse.json({ message: "The identity service returned an invalid session." }, { status: 502 });
     }
 
     const response = NextResponse.json({ authenticated: true });
-    response.cookies.set(SESSION_COOKIE, token.access_token, {
+    const cookieOptions = {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
+      sameSite: "lax" as const,
       path: "/",
+    };
+    response.cookies.set(SESSION_COOKIE, token.access_token, {
+      ...cookieOptions,
       maxAge: token.expires_in,
+    });
+    response.cookies.set(REFRESH_COOKIE, token.refresh_token, {
+      ...cookieOptions,
+      maxAge: token.refresh_expires_in,
     });
     return response;
   } catch {
