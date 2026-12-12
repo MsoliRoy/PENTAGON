@@ -133,6 +133,21 @@ export function ApprovalCentre() {
     }
   }
 
+  async function cancelRequest(approval: ApprovalRequest) {
+    setSaving(approval.id);
+    setError("");
+    try {
+      const response = await fetch(`/api/approvals/${approval.id}/cancel`, { method: "POST" });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      const updated = (await response.json()) as ApprovalRequest;
+      setApprovals((current) => current.map((item) => item.id === updated.id ? updated : item));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Approval request could not be cancelled.");
+    } finally {
+      setSaving("");
+    }
+  }
+
   async function decide(approval: ApprovalRequest, decision: "approved" | "rejected") {
     setSaving(approval.id);
     setError("");
@@ -202,6 +217,8 @@ export function ApprovalCentre() {
         {approvals.map((approval) => {
           const selfApprovalAllowed = approval.requested_by === context?.user_id && approval.allow_requester_approval_snapshot;
           const canTakeDecision = canDecide && (approval.requested_by !== context?.user_id || selfApprovalAllowed);
+          const elevatedRole = context?.organisation_role === "owner" || context?.organisation_role === "admin" || context?.workspace_role === "owner" || context?.workspace_role === "admin";
+          const canCancel = (context?.permissions.includes("approval.cancel") ?? false) && (approval.requested_by === context?.user_id || elevatedRole);
           const approvedCount = approval.decisions.filter((item) => item.decision === "approved").length;
           return (
             <article className="approval-card" key={approval.id}>
@@ -212,7 +229,13 @@ export function ApprovalCentre() {
               <div className="approval-metadata"><span>{approvedCount}/{approval.required_approvals} approvals</span><span>Expires {new Date(approval.expires_at).toLocaleString()}</span></div>
               <div className="approval-payload-hash">Payload SHA-256 <code>{approval.payload_hash}</code></div>
               {approval.decisions.length ? <div className="decision-list">{approval.decisions.map((item) => <div className="decision-line" key={item.id}><span className={`decision-dot decision-${item.decision}`} />{item.decision} · {new Date(item.created_at).toLocaleString()}{item.comment ? <em>“{item.comment}”</em> : null}</div>)}</div> : null}
-              {approval.status === "pending" && canTakeDecision ? <div className="approval-actions"><button className="secondary-action" type="button" onClick={() => void decide(approval, "approved")} disabled={saving === approval.id}>Approve</button><button className="quiet-action quiet-danger" type="button" onClick={() => void decide(approval, "rejected")} disabled={saving === approval.id}>Reject</button></div> : null}
+              {approval.status === "pending" && (canTakeDecision || canCancel) ? (
+                <div className="approval-actions">
+                  {canTakeDecision ? <button className="secondary-action" type="button" onClick={() => void decide(approval, "approved")} disabled={saving === approval.id}>Approve</button> : null}
+                  {canTakeDecision ? <button className="quiet-action quiet-danger" type="button" onClick={() => void decide(approval, "rejected")} disabled={saving === approval.id}>Reject</button> : null}
+                  {canCancel ? <button className="quiet-action" type="button" onClick={() => void cancelRequest(approval)} disabled={saving === approval.id}>Cancel request</button> : null}
+                </div>
+              ) : null}
               {approval.status === "pending" && approval.requested_by === context?.user_id && !selfApprovalAllowed ? <div className="form-footnote">You submitted this request. A separate authorised approver must decide it.</div> : null}
             </article>
           );

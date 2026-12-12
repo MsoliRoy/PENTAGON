@@ -17,9 +17,9 @@ Phase 4 adds explicit workspace policy rules and a human approval workflow. Poli
 
 ## Approval lifecycle
 
-`pending → approved | rejected | expired`
+`pending → approved | rejected | expired | cancelled`
 
-A request records the action key, resource reference, reason, JSON payload, SHA-256 digest of canonical JSON, and a snapshot of required approver roles and requester self-approval policy. Decisions are append-only and unique per approver, and are written to the audit stream. Approver eligibility and requester self-approval are snapshotted when the request is created, so subsequent rule edits cannot silently change an in-flight request. A requester cannot approve their own request unless the owner-managed policy explicitly enables it. Rejection resolves the request immediately; approval resolves only after the configured number of distinct approvers has approved.
+A request records the action key, resource reference, reason, JSON payload, SHA-256 digest of canonical JSON, and a snapshot of required approver roles and requester self-approval policy. Decisions are append-only and unique per approver, and are written to the audit stream. Approver eligibility and requester self-approval are snapshotted when the request is created, so subsequent rule edits cannot silently change an in-flight request. A requester cannot approve their own request unless the owner-managed policy explicitly enables it. Rejection or requester/owner cancellation resolves the request immediately; approval resolves only after the configured number of distinct approvers has approved. A request is cancelled and audited when its governing policy is disabled, changed to deny, or its payload digest fails integrity verification.
 
 The database applies workspace RLS to policy rules, requests and decisions. Runtime database privileges permit policy/request updates for lifecycle transitions, while decisions are insert-only. Audit events remain insert-only for the application role.
 
