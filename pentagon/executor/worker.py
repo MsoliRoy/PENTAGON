@@ -175,6 +175,13 @@ class AdvisoryWorker:
             "model_request_rejected": "The model provider rejected the request.",
             "model_invalid_response": "The model returned an invalid advisory response.",
             "model_execution_failed": "The advisory model operation failed.",
+            "sandbox_timeout": "The disposable run process exceeded its time limit.",
+            "sandbox_unavailable": "The disposable run process could not be initialized safely.",
+            "sandbox_process_failed": "The disposable run process exited unexpectedly.",
+            "sandbox_invalid_response": "The disposable run process returned an invalid result.",
+            "sandbox_input_too_large": "The run input exceeds the isolated process limit.",
+            "sandbox_output_too_large": "The isolated process output exceeds the result limit.",
+            "sandbox_child_failed": "The isolated advisory operation failed.",
             "run_deadline_exceeded": "The run exceeded its hard execution deadline.",
         }
         message = safe_messages.get(error_code, "The advisory model operation failed.")
