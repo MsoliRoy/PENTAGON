@@ -22,7 +22,15 @@ async def test_ollama_provider_requests_json_without_tools_and_redacts_secrets()
                 "limitations": "",
             }
         )
-        return httpx.Response(200, json={"message": {"content": content}})
+        return httpx.Response(
+            200,
+            json={
+                "message": {"content": content},
+                "prompt_eval_count": 12,
+                "eval_count": 34,
+                "total_duration": 6_000_000,
+            },
+        )
 
     provider = OllamaProvider(
         base_url="http://ollama.test:11434",
@@ -39,6 +47,10 @@ async def test_ollama_provider_requests_json_without_tools_and_redacts_secrets()
     assert body["stream"] is False
     assert "tools" not in body
     assert output["summary"] == "A safe summary."
+    assert output["provider"] == "ollama"
+    assert output["model"] == "test-model"
+    assert output["usage"] == {"prompt_tokens": 12, "completion_tokens": 34}
+    assert output["latency_ms"] == 6
     assert "[REDACTED_WORKER_CREDENTIAL]" in output["findings"][0]
     assert "api_key=[REDACTED]" in output["recommendations"][0]
 
