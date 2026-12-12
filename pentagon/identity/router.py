@@ -18,6 +18,7 @@ from pentagon.core.security import (
     parse_refresh_token,
     verify_password,
 )
+from pentagon.identity.auth_throttle import clear_login_attempts, reserve_login_attempt
 from pentagon.identity.dependencies import get_current_user, get_request_context
 from pentagon.identity.models import (
     AuthSession,
@@ -65,6 +66,14 @@ async def issue_token(
     session: AsyncSession = Depends(get_session),
 ) -> TokenResponse:
     email = payload.email.strip().lower()
+    throttle = await reserve_login_attempt(session, email)
+    if not throttle.allowed:
+        await session.commit()
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many unsuccessful sign-in attempts. Try again later.",
+            headers={"Retry-After": str(throttle.retry_after_seconds)},
+        )
 
     if session.get_bind().dialect.name == "postgresql":
         result = await session.execute(
@@ -80,6 +89,7 @@ async def issue_token(
             or not user["is_active"]
             or not verify_password(payload.password, user["password_hash"])
         ):
+            await session.commit()
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid email or password.",
@@ -93,6 +103,7 @@ async def issue_token(
             or not user.is_active
             or not verify_password(payload.password, user.password_hash)
         ):
+            await session.commit()
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid email or password.",
@@ -104,6 +115,7 @@ async def issue_token(
     refresh_token = create_refresh_token(session_id)
     expires_at = datetime.now(UTC) + timedelta(days=settings.refresh_token_days)
     await _set_auth_user_scope(session, user_id)
+    await clear_login_attempts(session, email)
     now = datetime.now(UTC)
     session.add(
         AuthSession(

@@ -61,7 +61,7 @@ The backend tests cover the passkey reauthentication gate, passkey listing, chal
 ## 5. Remaining production gates
 
 - Account recovery and recovery when all registered passkeys are lost; formal lifecycle/support controls for devices and credentials.
-- Rate limiting, authentication abuse protection and broader security monitoring.
+- API-wide and source-network rate limiting, authentication abuse protection beyond account-keyed login throttling, and broader security monitoring.
 - OCI/VM-grade isolation for any future untrusted code or arbitrary tool execution. The current per-run process boundary is for the fixed advisory provider only.
 - Enforceable destination-level network egress allowlisting.
 - Enforceable provider/token/cost budgets, atomic budget reservations, provider routing/failover and invoice reconciliation.
@@ -71,4 +71,4 @@ The backend tests cover the passkey reauthentication gate, passkey listing, chal
 
 ## 6. Release disposition
 
-**Not production-ready.** PENTAGON now has per-session revocation, refresh-token rotation/reuse detection, server-verified passkey registration/authentication and a five-minute MFA step-up, together with disposable process containment for the fixed advisory operation. The process boundary is not an OCI/VM hostile-code sandbox and does not provide destination-level egress enforcement. Do not run untrusted code or enable arbitrary tool execution. Account recovery, operational controls and independent security acceptance remain release gates. The implementation PR remains a draft; do not load sensitive client data until formal production acceptance.
+**Not production-ready.** PENTAGON now has per-session revocation, refresh-token rotation/reuse detection, server-verified passkey registration/authentication and a five-minute MFA step-up, account-keyed login throttling with HMAC-only identifier storage, together with disposable process containment for the fixed advisory operation. The process boundary is not an OCI/VM hostile-code sandbox and does not provide destination-level egress enforcement. Do not run untrusted code or enable arbitrary tool execution. Account recovery, operational controls and independent security acceptance remain release gates. The implementation PR remains a draft; do not load sensitive client data until formal production acceptance.
