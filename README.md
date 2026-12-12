@@ -14,19 +14,24 @@ PENTAGON is the central intelligence, orchestration and execution-control platfo
 
 ## Implementation status
 
-The repository began empty. Phase 1 is being implemented on the feature branch feat/phase-1-foundation. The initial backend foundation includes identity, verified organisation/workspace context, permissions, PostgreSQL migrations, tenant isolation, health/readiness endpoints, tests and CI.
-
-The current scope is a secure foundation, not a complete autonomous agent platform or production release. See the implementation audit for implemented components and remaining release gates.
+The secure identity foundation is implemented and verified. The executive command centre is being added on `feat/phase-1-foundation`. The current application provides authenticated access, membership-verified workspace selection and the command interface; objective, agent, approval and audit backends are still separate delivery milestones.
 
 ## Documentation
 
 - [Approved architecture baseline](docs/architecture/PENTAGON_Architecture_Baseline.md)
 - [Phase 1 local development guide](docs/engineering/PHASE_1_FOUNDATION.md)
+- [Phase 2 command centre guide](docs/engineering/PHASE_2_COMMAND_CENTRE.md)
 - [Implementation audit](docs/engineering/IMPLEMENTATION_AUDIT.md)
 
 ## Development
 
-The initial API uses Python, FastAPI, Pydantic, SQLAlchemy and PostgreSQL. Follow the Phase 1 guide to configure and run the local stack.
+From the repository root, configure a local `.env` and run:
+
+~~~bash
+docker compose up --build -d
+~~~
+
+The command centre is served at http://127.0.0.1:3000. The FastAPI service is available locally at http://127.0.0.1:8000 for development.
 
 ## Security baseline
 
