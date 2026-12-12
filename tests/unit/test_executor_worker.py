@@ -28,6 +28,9 @@ class FakeControlPlane:
         lease: dict[str, object],
         output: dict[str, object],
     ) -> None:
+        required = ("provider", "model", "usage", "latency_ms")
+        if any(key not in output for key in required):
+            raise AssertionError("Completed worker result must include provider usage metadata.")
         self.completed = output
 
     async def fail(
@@ -53,6 +56,10 @@ class ImmediateProvider:
             "findings": ["One finding"],
             "recommendations": ["One recommendation"],
             "limitations": "",
+            "provider": "ollama",
+            "model": "qwen2.5:0.5b",
+            "usage": {"prompt_tokens": 18, "completion_tokens": 31},
+            "latency_ms": 850,
         }
 
 
