@@ -23,6 +23,9 @@ The repository was empty when the implementation began: no application source, m
 - WebAuthn verifies the configured RP ID and origin and requires authenticator user verification. Only credential IDs, public keys and associated metadata are persisted; authenticator private keys are never stored by PENTAGON.
 - Password reauthentication gates passkey registration. A successful passkey ceremony records a five-minute per-session MFA step-up used for sensitive governance and worker-management permissions.
 - Settings UI supports passkey enrollment, verification and removal; passkey credential removal requires recent verification and production MFA policy prevents removal of the only active credential.
+- One-time MFA recovery codes: ten 128-bit random codes, HMAC-only persistence, one-use consumption and rotation. A saved code restores MFA step-up after passkey loss, provided the user can still authenticate with their password.
+- Active session/device review and per-session revocation in Settings. Revoking another session requires recent MFA in production; recorded User-Agent is display metadata, not a trusted device identity.
+- Account-keyed login abuse throttling: eight attempts per rolling 15 minutes trigger a 15-minute lockout, using atomic database state and HMAC-only identifier hashes. The web login proxy preserves HTTP 429 and Retry-After.
 - Production startup requires an HTTPS WebAuthn origin bound to the configured RP ID and requires MFA enforcement for sensitive actions.
 
 ### Command centre and work management
@@ -30,7 +33,7 @@ The repository was empty when the implementation began: no application source, m
 - Next.js authenticated shell with HTTP-only access and refresh cookies and server-side identity/API proxies.
 - Organisation/workspace selector, overview, objectives, agent workforce, approvals, activity, integrations and settings.
 - Workspace-scoped objective/task lifecycle and advisory-only agent registry.
-- Passkey manager embedded in Settings for browser-based enrollment and step-up verification.
+- Passkey and recovery-code manager embedded in Settings, plus active session/device review and revocation.
 - Append-only audit events.
 
 ### Governance and execution
@@ -44,9 +47,9 @@ The repository was empty when the implementation began: no application source, m
 
 ## 3. Verification
 
-CI run #267 completed successfully on commit 57cf7ed547fdad77b97346388cada762e25b90fb. It validated PostgreSQL migrations through revision 0009_passkeys_and_mfa, Ruff, backend unit and PostgreSQL integration tests, frontend TypeScript and production build, API and command-centre image builds, isolated Compose startup, API readiness and web health.
+CI run #288 completed successfully on commit 14d6b4b89b940e48a927a5d0e0223d974c65e0f5 (PR workflow: https://github.com/MsoliRoy/PENTAGON/actions/runs/48969899972). It validated PostgreSQL migrations through the Phase 11 recovery/session migration, Ruff, backend unit and PostgreSQL integration tests, frontend TypeScript and production build, API and command-centre image builds, isolated Compose startup, API readiness and web health. The matching push workflow #287 also passed.
 
-The backend tests cover the passkey reauthentication gate, passkey listing, challenge creation, rejection of invalid registration evidence and one-use challenge replay. The disposable child tests cover resource limits, no_new_privs, credential/API-URL separation, temporary-directory cleanup, output caps, cancellation and a production child-to-mock-Ollama request. CI does not emulate a physical authenticator or perform a successful browser/hardware ceremony; that remains a deployment acceptance test.
+The backend tests additionally cover account login throttling and its reset, HMAC-only account identifiers, recovery-code one-use consumption and rotation, active-session listing, and the step-up gate for revoking another device. The passkey tests cover reauthentication, challenge creation, invalid registration evidence and replay rejection. The disposable child tests cover resource limits, no_new_privs, credential/API-URL separation, temporary-directory cleanup, output caps, cancellation and a production child-to-mock-Ollama request. CI does not emulate a physical authenticator or perform a successful browser/hardware ceremony; that remains a deployment acceptance test.
 
 ## 4. Production hardening added
 
@@ -54,14 +57,14 @@ The backend tests cover the passkey reauthentication gate, passkey listing, chal
 - Production API startup rejects weak/placeholder JWT secrets and database URLs that do not use the dedicated pentagon_app role with a strong non-loopback credential.
 - Production migration startup requires a separate pentagon_migrator credential and distinct password.
 - Production access-token expiry is capped at 30 minutes.
-- Migrations 0007–0009 add the RLS-protected session registry, one-time refresh-token rotation/replay state, passkey credentials and session-bound WebAuthn challenges.
+- Migrations 0007–0011 add the RLS-protected session registry, one-time refresh-token rotation/replay state, passkey credentials and session-bound WebAuthn challenges, HMAC-only login throttle state, recovery codes and session device metadata.
 - WebAuthn challenge records are session- and user-bound, short-lived and one-use. MFA step-up is bounded to five minutes and is enforced for approval decisions, policy changes and worker credential management when enabled.
 - The advisory worker remains opt-in. Each fixed advisory operation runs in a fresh process with a sanitized environment, OS resource ceilings and process-tree cleanup.
 
 ## 5. Remaining production gates
 
-- Password-reset and verified support recovery when both the account password and all recovery codes are lost; formal credential lifecycle and support controls.
-- API-wide and source-network rate limiting, authentication abuse protection beyond account-keyed login throttling, and broader security monitoring.
+- Password-reset and identity-verified support recovery when both the account password and all recovery codes are lost; formal credential lifecycle and support controls.
+- API-wide and source-network rate limiting, bot/credential-stuffing defence beyond account-keyed login throttling, and broader security monitoring.
 - OCI/VM-grade isolation for any future untrusted code or arbitrary tool execution. The current per-run process boundary is for the fixed advisory provider only.
 - Enforceable destination-level network egress allowlisting.
 - Enforceable provider/token/cost budgets, atomic budget reservations, provider routing/failover and invoice reconciliation.
