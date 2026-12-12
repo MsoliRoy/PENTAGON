@@ -14,20 +14,19 @@ PENTAGON is the central intelligence, orchestration and execution-control platfo
 
 ## Implementation status
 
-The repository began empty. Phase 1 is being implemented on `feat/phase-1-foundation`. The initial backend foundation includes identity, verified organisation/workspace context, permissions, PostgreSQL migrations, tenant isolation, health/readiness endpoints, tests and CI.
+The repository began empty. Phase 1 is being implemented on the feature branch feat/phase-1-foundation. The initial backend foundation includes identity, verified organisation/workspace context, permissions, PostgreSQL migrations, tenant isolation, health/readiness endpoints, tests and CI.
 
-The current scope is a secure foundation, not a complete autonomous agent platform or production release. See the [implementation audit](docs/engineering/IMPLEMENTATION_AUDIT.md) for what is implemented and what remains unverified.
+The current scope is a secure foundation, not a complete autonomous agent platform or production release. See the implementation audit for implemented components and remaining release gates.
 
-## Architecture documentation
+## Documentation
 
-- [Architecture baseline](docs/architecture/PENTAGON_Architecture_Baseline.md)
-- [Engineering master specification](docs/architecture/PENTAGON_Engineering_Master_Specification.md)
-- [Engineering implementation pack](docs/architecture/PENTAGON_Engineering_Implementation_Pack_v1.md)
+- [Approved architecture baseline](docs/architecture/PENTAGON_Architecture_Baseline.md)
+- [Phase 1 local development guide](docs/engineering/PHASE_1_FOUNDATION.md)
 - [Implementation audit](docs/engineering/IMPLEMENTATION_AUDIT.md)
 
 ## Development
 
-The initial API uses Python, FastAPI, Pydantic, SQLAlchemy and PostgreSQL. Copy `.env.example` to `.env`, replace all development secrets, then use `compose.yaml` for local development.
+The initial API uses Python, FastAPI, Pydantic, SQLAlchemy and PostgreSQL. Follow the Phase 1 guide to configure and run the local stack.
 
 ## Security baseline
 
