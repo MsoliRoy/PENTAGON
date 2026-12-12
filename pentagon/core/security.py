@@ -23,11 +23,15 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def create_access_token(subject: UUID) -> tuple[str, int]:
+def create_access_token(
+    subject: UUID,
+    session_id: UUID | None = None,
+) -> tuple[str, int]:
     expires_in = settings.access_token_minutes * 60
     now = datetime.now(UTC)
     payload = {
         "sub": str(subject),
+        "sid": str(session_id or uuid4()),
         "iss": settings.jwt_issuer,
         "aud": settings.jwt_audience,
         "iat": now,
@@ -42,13 +46,18 @@ def create_access_token(subject: UUID) -> tuple[str, int]:
     return token, expires_in
 
 
-def decode_access_token(token: str) -> UUID:
+def decode_access_token_claims(token: str) -> tuple[UUID, UUID]:
     payload = jwt.decode(
         token,
         settings.jwt_secret_key.get_secret_value(),
         algorithms=["HS256"],
         issuer=settings.jwt_issuer,
         audience=settings.jwt_audience,
-        options={"require": ["sub", "iss", "aud", "iat", "exp", "jti"]},
+        options={"require": ["sub", "sid", "iss", "aud", "iat", "exp", "jti"]},
     )
-    return UUID(payload["sub"])
+    return UUID(payload["sub"]), UUID(payload["sid"])
+
+
+def decode_access_token(token: str) -> UUID:
+    user_id, _session_id = decode_access_token_claims(token)
+    return user_id
