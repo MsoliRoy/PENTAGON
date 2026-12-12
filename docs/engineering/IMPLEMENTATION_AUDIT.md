@@ -32,7 +32,8 @@ The repository was empty when the implementation began: no application source, m
 - Distinct approver quorum, bounded expiry and requester self-approval protection.
 - Idempotent run admission; workspace-scoped worker credentials; lease, heartbeat, retry, cancellation and event history.
 - Optional Ollama advisory worker, strict structured output, redaction and bounded telemetry.
-- Worker has no shell, browser, tool execution, secret handoff or external side-effect capability.
+- Per-run disposable process execution with sanitized child environment, control-plane credential separation, Linux CPU/address-space/process/file limits, no-new-privileges, bounded output and process-group cleanup on cancellation.
+- Worker has no shell, browser, arbitrary tool execution, secret handoff or external side-effect capability.
 
 ## 3. Verification
 
@@ -53,7 +54,8 @@ CI run #213 completed successfully on implementation commit `be89d354b8f845b0351
 
 - Session lifecycle: per-login server-side revocation and refresh-token rotation/reuse detection are implemented. MFA/passkeys, account recovery, privileged step-up and session/device management remain.
 - Login/API rate limiting and abuse protection.
-- Disposable per-run execution isolation, network egress allowlisting and enforceable provider/token/cost budgets.
+- OCI/VM-grade isolation for any future untrusted code or tool execution, plus enforceable destination-level network egress allowlisting.
+- Enforceable provider/token/cost budgets and atomic budget reservations.
 - Provider gateway expansion, failover and invoice reconciliation.
 - Managed secrets, TLS certificate lifecycle, monitoring, alerting, encrypted backups, tested recovery, incident response and deployment controls.
 - Live worker validation on its target host.
@@ -61,4 +63,4 @@ CI run #213 completed successfully on implementation commit `be89d354b8f845b0351
 
 ## 6. Release disposition
 
-**Not production-ready.** Phases 1–6 provide a governed advisory orchestration baseline, not unrestricted autonomy. The advisory worker is opt-in and must remain isolated. This branch is a draft implementation PR; do not treat the deployment as accepted for sensitive client data.
+**Not production-ready.** Phases 1–7 provide a governed advisory orchestration baseline, not unrestricted autonomy. The advisory worker is opt-in. Per-run process containment is implemented for the fixed advisory operation, but it is not a hostile-code sandbox and does not provide destination-level egress enforcement. Do not run untrusted code or enable arbitrary tool execution. This branch is a draft implementation PR; do not treat the deployment as accepted for sensitive client data.
