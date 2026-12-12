@@ -29,8 +29,8 @@ from webauthn.helpers.structs import (
 from pentagon.core.config import settings
 from pentagon.core.database import get_session
 from pentagon.core.security import verify_password
-from pentagon.identity.dependencies import get_current_user
 from pentagon.identity.auth_throttle import clear_login_attempts, reserve_login_attempt
+from pentagon.identity.dependencies import get_current_user
 from pentagon.identity.models import (
     AuthSession,
     PasskeyCredential,
