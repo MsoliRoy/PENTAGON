@@ -30,7 +30,14 @@ from pentagon.core.config import settings
 from pentagon.core.database import get_session
 from pentagon.core.security import verify_password
 from pentagon.identity.dependencies import get_current_user
-from pentagon.identity.models import AuthSession, PasskeyCredential, User, WebAuthnChallenge
+from pentagon.identity.auth_throttle import clear_login_attempts, reserve_login_attempt
+from pentagon.identity.models import (
+    AuthSession,
+    PasskeyCredential,
+    User,
+    WebAuthnChallenge,
+)
+from pentagon.identity.recovery import consume_recovery_code, issue_recovery_codes
 
 router = APIRouter(tags=["passkeys"])
 _CHALLENGE_TTL = timedelta(minutes=5)
@@ -48,6 +55,18 @@ class ChallengePayload(BaseModel):
 
 class RegistrationVerificationPayload(ChallengePayload):
     name: str = Field(default="Passkey", min_length=1, max_length=100)
+
+
+class RecoveryCodePayload(BaseModel):
+    code: str = Field(min_length=1, max_length=64)
+
+
+class AuthSessionRead(BaseModel):
+    id: UUID
+    created_at: datetime
+    expires_at: datetime
+    user_agent: str | None
+    is_current: bool
 
 
 class PasskeyRead(BaseModel):
@@ -450,5 +469,115 @@ async def revoke_passkey(
                 detail="Register a second passkey before removing the only active credential.",
             )
     credential.revoked_at = datetime.now(UTC)
+    await session.commit()
+    return {"revoked": True}
+
+
+@router.post("/auth/recovery-codes", status_code=status.HTTP_201_CREATED)
+async def generate_recovery_codes(
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    auth_session = await _current_auth_session(request, user, session, lock=True)
+    verified_at = auth_session.mfa_verified_at
+    if verified_at is None or verified_at < datetime.now(UTC) - _STEP_UP_TTL:
+        raise HTTPException(
+            status_code=403,
+            detail="Verify a registered passkey before generating recovery codes.",
+        )
+    codes = await issue_recovery_codes(session, user.id)
+    await session.commit()
+    return {"codes": codes, "generated_at": datetime.now(UTC).isoformat()}
+
+
+@router.post("/auth/recovery-codes/verify")
+async def verify_recovery_code(
+    payload: RecoveryCodePayload,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    auth_session = await _current_auth_session(request, user, session, lock=True)
+    throttle = await reserve_login_attempt(session, user.email)
+    if not throttle.allowed:
+        await session.commit()
+        raise HTTPException(
+            status_code=429,
+            detail="Too many unsuccessful verification attempts. Try again later.",
+            headers={"Retry-After": str(throttle.retry_after_seconds)},
+        )
+
+    now = datetime.now(UTC)
+    consumed = await consume_recovery_code(session, user.id, payload.code, now=now)
+    if not consumed:
+        await session.commit()
+        raise HTTPException(status_code=401, detail="Recovery code is invalid, expired or already used.")
+
+    auth_session.mfa_verified_at = now
+    await clear_login_attempts(session, user.email)
+    await session.commit()
+    return {"verified": True, "verified_at": now.isoformat()}
+
+
+@router.get("/auth/sessions", response_model=list[AuthSessionRead])
+async def list_auth_sessions(
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> list[AuthSessionRead]:
+    current = await _current_auth_session(request, user, session)
+    now = datetime.now(UTC)
+    records = await session.scalars(
+        select(AuthSession)
+        .where(
+            AuthSession.user_id == user.id,
+            AuthSession.revoked_at.is_(None),
+            AuthSession.expires_at > now,
+        )
+        .order_by(AuthSession.created_at.desc())
+    )
+    return [
+        AuthSessionRead(
+            id=record.id,
+            created_at=record.created_at,
+            expires_at=record.expires_at,
+            user_agent=record.user_agent,
+            is_current=record.id == current.id,
+        )
+        for record in records.all()
+    ]
+
+
+@router.delete("/auth/sessions/{session_id}")
+async def revoke_auth_session(
+    session_id: UUID,
+    request: Request,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, bool]:
+    current = await _current_auth_session(request, user, session, lock=True)
+    target = await session.scalar(
+        select(AuthSession)
+        .where(AuthSession.id == session_id, AuthSession.user_id == user.id)
+        .with_for_update()
+    )
+    if target is None or target.revoked_at is not None or target.expires_at <= datetime.now(UTC):
+        raise HTTPException(status_code=404, detail="Active session not found.")
+
+    if target.id != current.id:
+        verified_at = (
+            current.mfa_verified_at
+            if settings.require_mfa_for_sensitive_actions
+            else current.password_verified_at
+        )
+        if verified_at is None or verified_at < datetime.now(UTC) - _STEP_UP_TTL:
+            raise HTTPException(
+                status_code=403,
+                detail="Recent step-up verification is required to revoke another device session.",
+            )
+
+    target.revoked_at = datetime.now(UTC)
+    target.revoke_reason = "device_revoked" if target.id != current.id else "logout"
     await session.commit()
     return {"revoked": True}

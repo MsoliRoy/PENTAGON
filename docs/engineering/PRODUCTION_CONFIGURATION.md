@@ -61,6 +61,10 @@ The identity API exposes server-verified passkey registration and authentication
 
 In production, set WEBAUTHN_RP_ID to the deployed relying-party domain, WEBAUTHN_ORIGIN to the exact HTTPS command-centre origin under that RP ID, and REQUIRE_MFA_FOR_SENSITIVE_ACTIONS=true. Production startup rejects an insecure/mismatched origin and refuses to start with sensitive-action MFA enforcement disabled. Keep account recovery and lost-all-passkey recovery in the deployment acceptance plan.
 
+## Recovery codes and session management
+
+The account Settings area supports one-time MFA recovery codes and active-session management. Ten high-entropy codes are generated only after recent passkey verification; only keyed digests are stored and each code can be consumed once to establish a five-minute MFA step-up. Rotating a set revokes every unused code from the previous set. A user can sign in with the account password and use a saved recovery code to recover MFA after losing registered authenticators. The session manager lists active sessions with their recorded browser user-agent and permits per-session revocation; revoking another device requires recent MFA in production. This does not reset a forgotten account password or replace a verified support process when both password and all recovery codes are lost.
+
 ## Login abuse controls
 
 The identity API atomically reserves account-keyed login attempts in PostgreSQL (and SQLite for local tests). Eight attempts in a rolling 15-minute window trigger a 15-minute lockout; the attempt key is an HMAC digest derived from the normalized email and the server signing secret. Successful login resets the counter. No raw email address, IP address or password is stored in this throttle table. The table is pre-authentication state and is deliberately not tenant-RLS scoped; the migration restricts its privileges to the runtime database role. This application control does not replace edge/WAF, source-IP/ASN controls, MFA risk signals or rate limiting on other APIs.

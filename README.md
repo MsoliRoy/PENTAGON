@@ -48,6 +48,7 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 - [Phase 7 disposable per-run process isolation](docs/engineering/PHASE_7_DISPOSABLE_RUN_ISOLATION.md)
 - [Phase 9 passkeys and MFA step-up](docs/engineering/PHASE_9_PASSKEYS_AND_MFA.md)
 - [Phase 10 login abuse controls](docs/engineering/PHASE_10_LOGIN_ABUSE_CONTROLS.md)
+- [Phase 11 account recovery and session management](docs/engineering/PHASE_11_ACCOUNT_RECOVERY_AND_SESSION_MANAGEMENT.md)
 - [Production configuration and deployment gate](docs/engineering/PRODUCTION_CONFIGURATION.md)
 - [Phase 8 refresh-token lifecycle](docs/engineering/PHASE_8_REFRESH_TOKENS.md)
 - [Implementation audit](docs/engineering/IMPLEMENTATION_AUDIT.md)
@@ -79,7 +80,7 @@ The API and web services bind to loopback. Put a TLS-terminating reverse proxy i
 - Model output, action payloads and agent tool arguments are untrusted input.
 - Approval is not a command to execute: the worker revalidates authority for each run transition and returns advisory output only; no side-effecting tools are enabled.
 
-**Not production-ready.** Per-session revocation, refresh-token rotation with replay-triggered revocation, passkey registration and server-verified MFA step-up for sensitive permissions are implemented. Remaining gates include account recovery, recovery codes, session/device management; API-wide and source-network rate limiting beyond the account-keyed login throttle; OCI/VM-grade isolation for future arbitrary code or tool workloads; destination-level egress allowlisting; enforced provider/token/cost budgets; a managed secrets and TLS lifecycle; monitoring and alerting; encrypted backups and tested recovery; and independent security review/penetration testing.
+**Not production-ready.** Per-session revocation, refresh-token rotation with replay-triggered revocation, passkey registration and server-verified MFA step-up for sensitive permissions are implemented. Remaining gates include password-reset and verified support recovery when both the account password and all recovery codes are lost; API-wide and source-network rate limiting beyond the account-keyed login throttle; OCI/VM-grade isolation for future arbitrary code or tool workloads; destination-level egress allowlisting; enforced provider/token/cost budgets; a managed secrets and TLS lifecycle; monitoring and alerting; encrypted backups and tested recovery; and independent security review/penetration testing.
 
 ## License
 

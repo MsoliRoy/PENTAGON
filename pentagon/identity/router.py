@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -63,6 +63,7 @@ def _token_response(user_id: UUID, session_id: UUID, refresh_token: str) -> Toke
 @router.post("/auth/token", response_model=TokenResponse)
 async def issue_token(
     payload: TokenRequest,
+    request: Request,
     session: AsyncSession = Depends(get_session),
 ) -> TokenResponse:
     email = payload.email.strip().lower()
@@ -124,6 +125,7 @@ async def issue_token(
             expires_at=expires_at,
             password_verified_at=now,
             refresh_token_hash=hash_refresh_token(refresh_token),
+            user_agent=(request.headers.get("user-agent") or "")[:512] or None,
         )
     )
     await session.commit()
