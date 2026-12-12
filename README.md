@@ -7,25 +7,43 @@ PENTAGON is the central intelligence, orchestration and execution-control platfo
 ## Approved architecture
 
 - Hybrid deployment: local development/light inference with cloud services where required.
-- Progressive autonomy: observe, recommend, execute pre-authorised routine work, and escalate consequential decisions.
+- Progressive autonomy: observe, recommend, perform only explicitly authorised work, and escalate consequential decisions.
 - Unified command centre with separately scoped personal and corporate workspaces.
 - Central orchestration with distributed, permission-bounded execution.
-- Modular monolith first; extract services only when justified.
+- Modular monolith first; extract services only when operationally justified.
 
 ## Implementation status
 
-The secure identity foundation is implemented and verified. The executive command centre is being added on `feat/phase-1-foundation`. The current application provides authenticated access, membership-verified workspace selection and the command interface; objective, agent, approval and audit backends are still separate delivery milestones.
+The current feature branch implements and CI-verifies the identity foundation, executive command-centre shell, workspace-scoped objectives/tasks, advisory agent registry, audit stream, fail-closed workspace policy rules and multi-person approval records. The Objectives, Agent Workforce, Approvals and Activity modules are connected through same-origin server-side API routes. Workspace tokens remain in HTTP-only cookies and are forwarded by the server.
+
+**Execution boundary:** agent records are advisory-only. Registering or activating an agent does not start a worker or grant tools. Approval records do not execute actions. A separately designed and tested runtime must enforce capability allowlists, exact approval payloads, expiry, resource isolation and budget limits before any side effect.
+
+The system is not yet a production release. Isolated worker execution, model/provider gateway, integration execution, session lifecycle enhancements, deployment controls, backups/restore drills, monitoring and independent security review remain outstanding.
+
+## Implemented modules
+
+| Area | Current delivery |
+|---|---|
+| Identity and tenant access | Users, organisations, workspaces, memberships, JWT sessions, Argon2, RBAC and PostgreSQL RLS |
+| Command centre | Next.js authenticated shell, workspace selector, responsive executive UI |
+| Objectives and tasks | Tenant-scoped API and interactive workspace module; role-guarded lifecycle transitions |
+| Agent registry | Advisory-only registry; requested tools are metadata and tool grants remain empty |
+| Governance | Append-only audit events and scoped audit query |
+| Policies | Explicit workspace rules; missing/disabled rules deny requests |
+| Approvals | Payload-digest-bound requests, role-authorised decisions, self-approval protection, expiry and 1–3 distinct approvers |
 
 ## Documentation
 
 - [Approved architecture baseline](docs/architecture/PENTAGON_Architecture_Baseline.md)
 - [Phase 1 local development guide](docs/engineering/PHASE_1_FOUNDATION.md)
 - [Phase 2 command centre guide](docs/engineering/PHASE_2_COMMAND_CENTRE.md)
+- [Phase 3 work and agent registry](docs/engineering/PHASE_3_WORK_AND_AGENTS.md)
+- [Phase 4 policy and approvals](docs/engineering/PHASE_4_POLICY_AND_APPROVALS.md)
 - [Implementation audit](docs/engineering/IMPLEMENTATION_AUDIT.md)
 
 ## Development
 
-From the repository root, configure a local `.env` and run:
+From the repository root, configure a local environment file and run:
 
 ~~~bash
 docker compose up --build -d
@@ -35,13 +53,14 @@ The command centre is served at http://127.0.0.1:3000. The FastAPI service is av
 
 ## Security baseline
 
-- Organisation and workspace scope is resolved server-side from authenticated identity and active memberships.
+- Organisation and workspace authority is verified server-side from authenticated identity and active memberships.
 - Client-provided scope identifiers are requests only, never proof of authority.
-- Deny by default when authentication, scope or permission checks are missing.
-- Keep secrets out of source control.
-- Apply database row-level security as defence in depth.
-- Treat model output and agent tool arguments as untrusted input.
-- Require human approval for consequential actions.
+- Missing authentication, scope, policy or permission checks fail closed.
+- Session tokens and secrets stay out of browser JavaScript and source control.
+- PostgreSQL row-level security provides tenant isolation defence in depth.
+- Audit records and approval decisions are append-only for the runtime application role.
+- Model output, action payloads and agent tool arguments are untrusted input.
+- Approval is not execution authorisation: the eventual runtime must revalidate policy and approval immediately before an action.
 
 ## License
 

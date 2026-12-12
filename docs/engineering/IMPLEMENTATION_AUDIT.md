@@ -1,72 +1,99 @@
-# PENTAGON — Initial Repository Audit
+# PENTAGON — Implementation Audit
 
-**Date:** 12 December 2026  
+**Audit date:** 12 December 2026  
 **Repository:** [MsoliRoy/PENTAGON](https://github.com/MsoliRoy/PENTAGON)  
-**Default branch:** main  
-**Implementation branch:** feat/phase-1-foundation
+**Implementation branch:** feat/phase-1-foundation  
+**Pull request:** [#1 — implementation foundation](https://github.com/MsoliRoy/PENTAGON/pull/1)
 
-## 1. Initial state
+## 1. Initial repository state
 
-The repository was empty when inspected: no branches, application source, migrations, frontend, tests or CI configuration existed. There was no legacy implementation to preserve. The project identity was committed on main; implementation is isolated on the feature branch.
+The repository was empty when the implementation began: no application source, migrations, frontend, tests or CI configuration existed. There was no legacy implementation to preserve. The approved architecture and implementation are isolated on the feature branch; the pull request remains a draft.
 
-## 2. Implemented on the feature branch
+## 2. Delivered foundation
 
-### Backend foundation
+### Identity and tenant security
+
 - FastAPI application and asynchronous SQLAlchemy/PostgreSQL foundation.
-- Alembic migrations and database package.
-- Docker Compose stack with separate database, one-shot migration and API services.
-- Non-root API container.
-- Liveness and database readiness endpoints.
-
-### Identity and scope
-- User, organisation, workspace and membership models.
+- User, organisation, workspace and membership model.
 - Argon2 password hashing and signed access tokens.
-- Controlled first-owner provisioning command; public self-registration disabled.
-- Personal Executive Office and Roy AI Group Headquarters initial workspaces.
+- Controlled first-owner provisioning; public self-registration disabled.
 - Membership-based organisation and workspace discovery.
-- Immutable request context with server-side validation of requested scope headers.
+- Server-verified active request context.
 - Role/permission catalogue with unknown roles denied by default.
-- PostgreSQL RLS for user, organisation, workspace and membership reads.
-- Narrow SECURITY DEFINER authentication function for email-based login.
-- Separate migration and runtime database credentials. The running API receives only the read-only pentagon_app credential; the privileged migration credential is isolated to the one-shot migrate service.
+- PostgreSQL RLS and forced RLS for tenant-owned records.
+- Narrow SECURITY DEFINER authentication lookup.
+- Separate migration and runtime database credentials.
+- Non-root API container, health and readiness endpoints.
 
-### Quality and delivery
-- Unit tests for password handling, tokens and permissions.
-- Application-level tenant/workspace isolation test.
-- PostgreSQL RLS test using the restricted runtime role.
-- PostgreSQL-backed HTTP integration test for login, current-user lookup, organisation and workspace discovery, active context and cross-tenant denial.
-- GitHub Actions workflow with PostgreSQL 17, migrations, Ruff, pytest, Docker Compose validation, API image build and full Compose startup/readiness check.
-- Approved architecture baseline and Phase 1 local development guide.
+### Executive command centre
 
-## 3. CI verification
+- Next.js App Router and TypeScript application.
+- HTTP-only session cookie; token stays on the server.
+- Organisation/workspace selector with verified context.
+- Same-origin server-side API bridge; bearer token and workspace headers are attached server-side.
+- Overview, Objectives, Agent Workforce, Approvals, Activity, Integrations and Settings routes.
+- Responsive navy/gold interface and context-verification gate.
 
-The latest GitHub Actions run completed successfully:
+### Work and registry domain
 
-- PostgreSQL 17 service started.
-- Restricted runtime database role was created.
-- Alembic migrations 0001 and 0002 applied successfully.
-- Ruff: All checks passed.
-- Pytest: 11 passed.
-- Docker Compose configuration validation passed.
-- API Docker image build passed.
-- Isolated Compose stack started successfully.
-- API readiness endpoint returned ready with database reachable.
+- Workspace-scoped objectives and tasks with explicit state transitions.
+- Role-guarded objective/task creation, assignment and updates.
+- Validation of user and advisory-agent task assignment against active workspace membership.
+- Agent registry restricted to advisory mode with no granted tools.
+- Requested tools are metadata only.
+- Append-only audit events; runtime application role has select/insert only.
 
-The run validates the initial backend foundation and the local container startup path. It does not constitute a production deployment, penetration test, backup/restore test or frontend acceptance.
+### Policy and approvals
 
-## 4. Known Phase 1 gaps
+- Explicit workspace-scoped policy rules, unique by action key.
+- Fail-closed evaluation: no enabled policy rule means denial.
+- Explicit deny and require-approval policy outcomes.
+- Approval requests bind a canonical JSON payload to a SHA-256 digest.
+- Approval requests snapshot approver roles and requester self-approval settings.
+- High and critical risks require at least two distinct approvals.
+- Approver role checks, requester self-approval protection and bounded expiry.
+- Approval decisions are insert-only for the runtime application role.
+- Approval is a governance record, not an execution command.
 
-1. The Next.js executive command centre and workspace selector are not implemented.
-2. Refresh-token rotation, session revocation, MFA and account recovery are not implemented.
-3. Runtime write operations for invitations, organisation/workspace administration and membership changes are not exposed; provisioning remains a privileged operational command.
-4. The runtime database role is deliberately read-only. Write policies and service-specific write credentials must be designed before objective, task or agent persistence.
-5. The first-owner provisioning command has not yet been exercised in the CI lifecycle.
-6. Production secret management, TLS, rate limiting, backups, restore drills, incident response, deployment topology and security review remain release gates.
+## 3. Verification
 
-## 5. Next engineering sequence
+The CI workflow uses PostgreSQL 17 and covers:
 
-1. Complete session lifecycle security: refresh rotation, revocation, MFA and rate limiting.
-2. Add controlled administration workflows and narrowly scoped write policies.
-3. Build the Next.js executive workspace selector and command-centre shell.
-4. Complete Phase 1 acceptance, including owner provisioning and deployment/restore checks.
-5. Implement objectives, task graphs and agent registry as the first vertical orchestration slice.
+- Alembic migration validation through the current Phase 4 schema.
+- Ruff linting.
+- Unit and PostgreSQL-backed HTTP integration tests.
+- Frontend TypeScript type-check and production build.
+- API and command-centre container builds.
+- Isolated Docker Compose startup and API/web health checks.
+
+The Phase 1–4 backend and approval workflow have passed the pipeline on the current implementation history. The server-side BFF routes and the first connected module implementation have also passed their respective CI runs. Final acceptance of the latest UI/context-gating commit is subject to the active branch CI checks.
+
+## 4. Security and operating boundaries
+
+1. User and workspace access is derived from active memberships; client headers alone cannot establish authority.
+2. PostgreSQL RLS is defence in depth and is backed by explicit organisation/workspace filters in application queries.
+3. Session credentials are HTTP-only and forwarded only by server-side code.
+4. Agent registry activation does not create a worker or grant tools.
+5. Missing policy denies an action. Approval status is never treated as a command to execute.
+6. The eventual worker must revalidate active policy, approval status, expiry, payload digest, tool scope and service identity immediately before side effects.
+7. Secrets must not be embedded in policy payloads, audit metadata, prompts or agent manifests.
+
+## 5. Remaining release gates
+
+- Isolated worker runtime: claims, leases, heartbeats, retries, idempotency, cancellation and bounded execution.
+- Tool permission architecture: per-agent/per-run allowlists, approval-gated grant changes and sandbox boundaries.
+- Model gateway: provider adapters, local inference integration, budgets, fallback and usage/latency accounting.
+- Session lifecycle: refresh-token rotation, revocation, MFA, account recovery and privileged step-up.
+- Operational readiness: secret manager, TLS, rate limiting, monitoring, alerting, backups, restore drills, incident response and deployment controls.
+- Independent security review, threat modelling, penetration testing and production acceptance.
+
+## 6. Next implementation sequence
+
+1. Complete and verify the connected command-centre UI and permissions handling.
+2. Implement the policy-enforced worker runtime with isolated execution and no unrestricted shell/network access.
+3. Implement the model/provider gateway and usage/budget governance.
+4. Complete enterprise session, integration and operational hardening before production release.
+
+## 7. Release disposition
+
+**Not production-ready.** The delivered work is a verified foundation and governed workflow layer. No live autonomous worker or unrestricted tool execution is enabled.
