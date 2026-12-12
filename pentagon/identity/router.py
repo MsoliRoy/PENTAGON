@@ -104,11 +104,13 @@ async def issue_token(
     refresh_token = create_refresh_token(session_id)
     expires_at = datetime.now(UTC) + timedelta(days=settings.refresh_token_days)
     await _set_auth_user_scope(session, user_id)
+    now = datetime.now(UTC)
     session.add(
         AuthSession(
             id=session_id,
             user_id=user_id,
             expires_at=expires_at,
+            password_verified_at=now,
             refresh_token_hash=hash_refresh_token(refresh_token),
         )
     )
