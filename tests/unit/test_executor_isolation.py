@@ -1,5 +1,5 @@
 import asyncio
-import json
+import os
 import sys
 import time
 
@@ -42,7 +42,7 @@ async def test_disposable_child_gets_limits_and_no_control_plane_credential() ->
     assert output["memory"] == 512 * 1024 * 1024
     assert output["file_size"] == 0
     assert str(output["cwd"]).startswith("/tmp/pentagon-run-")
-    assert not __import__("os").path.exists(str(output["cwd"]))
+    assert not os.path.exists(str(output["cwd"]))
 
 
 @pytest.mark.asyncio
