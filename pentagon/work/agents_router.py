@@ -86,6 +86,8 @@ async def register_agent(
     )
     await session.flush()
     await session.refresh(agent)
+    await session.flush()
+    await session.refresh(agent)
     await session.commit()
     return agent
 
