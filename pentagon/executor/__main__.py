@@ -1,10 +1,11 @@
 import asyncio
 import logging
+import os
 
 from pydantic import ValidationError
 
 from pentagon.executor.client import ControlPlaneClient
-from pentagon.executor.provider import OllamaProvider
+from pentagon.executor.isolation import DisposableRunExecutor, protect_worker_process
 from pentagon.executor.settings import ExecutorSettings
 from pentagon.executor.worker import AdvisoryWorker
 
@@ -22,18 +23,23 @@ def main() -> None:
         )
         raise SystemExit(2) from None
 
+    try:
+        protect_worker_process()
+    except (OSError, RuntimeError):
+        logging.critical("Unable to protect worker process credentials; refusing to start.")
+        raise SystemExit(2) from None
+
+    # The API credential remains only in the parent client's memory and is never inherited
+    # by the disposable run process.
+    os.environ.pop("PENTAGON_WORKER_TOKEN", None)
+
     client = ControlPlaneClient(
         base_url=settings.api_base_url,
         worker_token=settings.worker_token.get_secret_value(),
         timeout_seconds=15,
     )
-    provider = OllamaProvider(
-        base_url=settings.model_base_url,
-        model_name=settings.model_name,
-        timeout_seconds=settings.request_timeout_seconds,
-        max_output_tokens=settings.max_output_tokens,
-    )
-    worker = AdvisoryWorker(settings=settings, client=client, provider=provider)
+    run_executor = DisposableRunExecutor(settings)
+    worker = AdvisoryWorker(settings=settings, client=client, provider=run_executor)
 
     async def serve() -> None:
         try:
