@@ -387,7 +387,7 @@ export function RuntimeOperations() {
             <div><span className="eyebrow">WORKER IDENTITY</span><h3>Worker credentials <span className="count-chip">{workers.length}</span></h3></div>
           </div>
           <div className="governance-notice">
-            <Icon name="key-round" size={17} />
+            <Icon name="lock" size={17} />
             <div><strong>Credentials are scoped and revealed once</strong><span>Only the token hash is stored. Creating one does not deploy a worker or provide shell, model or tool permissions.</span></div>
           </div>
           <form className="runtime-form" onSubmit={createWorker}>
@@ -400,7 +400,7 @@ export function RuntimeOperations() {
             <div className="worker-token-reveal">
               <strong>{newWorkerName} — token shown once</strong>
               <code>{newWorkerToken}</code>
-              <button className="secondary-action" type="button" onClick={() => void copyWorkerToken()}><Icon name="copy" size={14} /> {copied ? "Copied" : "Copy token"}</button>
+              <button className="secondary-action" type="button" onClick={() => void copyWorkerToken()}><Icon name="layers" size={14} /> {copied ? "Copied" : "Copy token"}</button>
               <span>Store it in the isolated worker's secret manager. Do not paste it into prompts, tasks, source control or browser storage. This screen will not retrieve it again.</span>
               <button className="quiet-action" type="button" onClick={() => { setNewWorkerToken(""); setCopied(false); }}>Dismiss token</button>
             </div>
