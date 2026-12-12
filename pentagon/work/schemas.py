@@ -4,7 +4,6 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-
 Priority = Literal["low", "normal", "high", "critical"]
 ObjectiveStatus = Literal["draft", "active", "on_hold", "completed", "cancelled"]
 TaskStatus = Literal[
