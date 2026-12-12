@@ -29,10 +29,10 @@ class WorkerCredential(Base):
 
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
     organisation_id: Mapped[UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("organisations.id"), nullable=False
+        Uuid(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
     )
     workspace_id: Mapped[UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("workspaces.id"), nullable=False
+        Uuid(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
     )
     created_by: Mapped[UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False
@@ -67,10 +67,10 @@ class AgentRun(Base):
 
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
     organisation_id: Mapped[UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("organisations.id"), nullable=False
+        Uuid(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
     )
     workspace_id: Mapped[UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("workspaces.id"), nullable=False
+        Uuid(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
     )
     task_id: Mapped[UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("tasks.id"), nullable=False
@@ -123,10 +123,10 @@ class AgentRunEvent(Base):
 
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
     organisation_id: Mapped[UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("organisations.id"), nullable=False
+        Uuid(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
     )
     workspace_id: Mapped[UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("workspaces.id"), nullable=False
+        Uuid(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
     )
     run_id: Mapped[UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("agent_runs.id"), nullable=False
@@ -159,10 +159,10 @@ class ModelUsageEvent(Base):
 
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
     organisation_id: Mapped[UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("organisations.id"), nullable=False
+        Uuid(as_uuid=True), ForeignKey("organisations.id", ondelete="CASCADE"), nullable=False
     )
     workspace_id: Mapped[UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("workspaces.id"), nullable=False
+        Uuid(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
     )
     run_id: Mapped[UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("agent_runs.id"), nullable=False
@@ -230,7 +230,7 @@ class RunTokenReservation(Base):
     organisation_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("organisations.id"), nullable=False)
     workspace_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("workspaces.id"), nullable=False)
     run_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("agent_runs.id", ondelete="CASCADE"), nullable=False)
-    period_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("workspace_token_budget_periods.id", ondelete="RESTRICT"), nullable=False)
+    period_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("workspace_token_budget_periods.id", ondelete="CASCADE"), nullable=False)
     reserved_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
     per_attempt_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="reserved")
