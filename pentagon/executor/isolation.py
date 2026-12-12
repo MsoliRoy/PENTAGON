@@ -74,7 +74,7 @@ async def _terminate_process_group(process: asyncio.subprocess.Process) -> None:
     try:
         await asyncio.wait_for(process.wait(), timeout=_TERMINATE_GRACE_SECONDS)
         return
-    except asyncio.TimeoutError:
+    except TimeoutError:
         pass
 
     try:
@@ -161,7 +161,7 @@ class DisposableRunExecutor:
                     process.communicate(request_bytes),
                     timeout=self.settings.request_timeout_seconds + 10,
                 )
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 if process is not None:
                     await _terminate_process_group(process)
                 raise ProviderError("sandbox_timeout", True) from None
