@@ -722,3 +722,9 @@ button { color: inherit; }
   .runtime-field-wide { grid-column: auto; }
   .runtime-section-heading { align-items: flex-start; flex-direction: column; }
 }
+
+.runtime-usage-facts {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 9px;
+  color: #bba77d; font-size: 8px; line-height: 1.5;
+}
+.runtime-usage-facts svg { flex: 0 0 auto; }
