@@ -1,5 +1,6 @@
 import json
 import re
+import time
 from typing import Protocol
 
 import httpx
@@ -140,6 +141,7 @@ class OllamaProvider:
             ],
         }
 
+        request_started = time.perf_counter()
         try:
             async with httpx.AsyncClient(
                 timeout=self.timeout_seconds,
@@ -166,7 +168,44 @@ class OllamaProvider:
             if not isinstance(content, str):
                 raise ValueError("Model content is not text.")
             result = AdvisoryResult.model_validate_json(content)
+            prompt_tokens = response_body.get("prompt_eval_count", 0)
+            completion_tokens = response_body.get("eval_count", 0)
+            total_duration_ns = response_body.get("total_duration")
         except (KeyError, TypeError, ValueError, ValidationError):
             raise ProviderError("model_invalid_response", False) from None
 
-        return _bounded_output(result)
+        if (
+            not isinstance(prompt_tokens, int)
+            or isinstance(prompt_tokens, bool)
+            or not isinstance(completion_tokens, int)
+            or isinstance(completion_tokens, bool)
+            or not 0 <= prompt_tokens <= 10_000_000
+            or not 0 <= completion_tokens <= 10_000_000
+        ):
+            raise ProviderError("model_invalid_usage", False)
+
+        elapsed_ms = max(0, int((time.perf_counter() - request_started) * 1000))
+        if (
+            isinstance(total_duration_ns, int)
+            and not isinstance(total_duration_ns, bool)
+            and 0 <= total_duration_ns <= 3_600_000_000_000
+        ):
+            latency_ms = total_duration_ns // 1_000_000
+        else:
+            latency_ms = elapsed_ms
+        if latency_ms > 3_600_000:
+            raise ProviderError("model_invalid_usage", False)
+
+        output = _bounded_output(result)
+        output.update(
+            {
+                "provider": "ollama",
+                "model": self.model_name[:160],
+                "usage": {
+                    "prompt_tokens": prompt_tokens,
+                    "completion_tokens": completion_tokens,
+                },
+                "latency_ms": latency_ms,
+            }
+        )
+        return output
