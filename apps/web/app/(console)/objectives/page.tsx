@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icon";
 import { ModulePage } from "@/components/module-page";
 
 export const metadata = { title: "Objectives" };
