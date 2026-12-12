@@ -9,6 +9,19 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from pentagon.api.app import create_app
 from pentagon.core.database import engine as application_engine
 from pentagon.core.security import hash_password
+from pentagon.runtime.router import _sanitize_error_message
+
+
+def test_worker_error_redaction_removes_credentials() -> None:
+    message = (
+        "Authorization: Bearer cloud-secret-value "
+        "api_key=private-key-value ptw_abcd1234567890credential"
+    )
+    safe = _sanitize_error_message(message)
+    assert "cloud-secret-value" not in safe
+    assert "private-key-value" not in safe
+    assert "ptw_abcd1234567890credential" not in safe
+    assert "[REDACTED]" in safe
 
 
 @pytest.mark.asyncio
@@ -287,7 +300,7 @@ async def test_agent_run_requires_approval_and_uses_scoped_worker_lease() -> Non
             rejected_secret_output = await client.post(
                 f"/api/v1/runtime/runs/{run['id']}/complete",
                 headers=worker_headers,
-                json={**lease, "output_payload": {"api_key": "must-not-persist"}},
+                json={**lease, "output_payload": {"access_token": "must-not-persist"}},
             )
             assert rejected_secret_output.status_code == 422
 

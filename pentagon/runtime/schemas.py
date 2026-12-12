@@ -11,12 +11,16 @@ RunStatus = Literal[
 
 
 def _reject_credential_fields(value: dict[str, object]) -> dict[str, object]:
-    forbidden = {"password", "secret", "token", "api_key", "private_key", "credential"}
+    sensitive_fragments = (
+        "password", "secret", "token", "apikey", "privatekey",
+        "credential", "authorization", "bearer", "signingkey",
+    )
 
     def inspect(item: object) -> None:
         if isinstance(item, dict):
             for key, nested in item.items():
-                if str(key).lower().replace("-", "_") in forbidden:
+                normalised_key = "".join(character for character in str(key).lower() if character.isalnum())
+                if any(fragment in normalised_key for fragment in sensitive_fragments):
                     raise ValueError("Payloads must not contain credentials or secrets.")
                 inspect(nested)
         elif isinstance(item, list):
