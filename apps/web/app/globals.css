@@ -728,3 +728,29 @@ button { color: inherit; }
   color: #bba77d; font-size: 8px; line-height: 1.5;
 }
 .runtime-usage-facts svg { flex: 0 0 auto; }
+
+/* Passkey security management */
+.passkey-manager { display: flex; flex-direction: column; gap: 14px; }
+.passkey-intro, .passkey-footnote { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.65; }
+.passkey-controls { display: flex; align-items: end; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.passkey-name { display: flex; flex-direction: column; gap: 6px; min-width: 180px; flex: 1; }
+.passkey-name span { color: #afbdca; font-size: 9px; font-weight: 650; }
+.passkey-name input { padding: 9px 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: #0a1725; color: #e5ebf2; font: 10px ui-sans-serif,system-ui; }
+.passkey-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.passkey-list { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
+.passkey-row { display: flex; align-items: center; gap: 12px; padding: 12px; border-bottom: 1px solid var(--border); }
+.passkey-row:last-child { border-bottom: 0; }
+.passkey-symbol { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid rgba(189,161,112,.24); border-radius: 8px; color: var(--gold); background: rgba(189,161,112,.07); }
+.passkey-details { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.passkey-details strong { color: #e0e8ef; font-size: 10px; }
+.passkey-details span, .passkey-details small { color: var(--muted); font-size: 8px; }
+.passkey-empty { padding: 16px; color: var(--muted); font-size: 9px; }
+.passkey-verified, .passkey-message { margin: 0; color: #a5c9ad; font-size: 9px; line-height: 1.6; }
+.passkey-error { margin: 0; color: #e0a5a2; font-size: 9px; line-height: 1.6; }
+.passkey-footnote { font-size: 8px; }
+@media (max-width: 560px) {
+  .passkey-controls { align-items: stretch; flex-direction: column; }
+  .passkey-actions > button { flex: 1; }
+  .passkey-row { align-items: flex-start; flex-wrap: wrap; }
+  .passkey-row > button { margin-left: 44px; }
+}

@@ -1,4 +1,5 @@
 import { Icon } from "@/components/icon";
+import { PasskeyManager } from "@/components/passkey-manager";
 import { getServerSession } from "@/lib/server-api";
 
 export const metadata = { title: "Settings" };
@@ -34,18 +35,16 @@ export default async function SettingsPage() {
           <div className="settings-icon"><Icon name="shield-check" /></div>
         </div>
         <div className="security-setting">
-          <div><strong>Server-managed authentication</strong><span>Access tokens are held in HTTP-only cookies and are not exposed to client-side JavaScript.</span></div>
+          <div><strong>Server-managed authentication</strong><span>Access and refresh credentials are held in HTTP-only cookies and are not exposed to client-side JavaScript.</span></div>
           <span className="status-badge status-success">Enabled</span>
         </div>
         <div className="security-setting">
           <div><strong>Membership-verified workspace access</strong><span>Organisation and workspace selection is checked by the identity API.</span></div>
           <span className="status-badge status-success">Enabled</span>
         </div>
-        <div className="security-setting">
-          <div><strong>Multi-factor authentication</strong><span>Not yet available in the current identity service.</span></div>
-          <span className="status-badge status-warning">Pending</span>
-        </div>
       </section>
+
+      <PasskeyManager />
     </div>
   );
 }
