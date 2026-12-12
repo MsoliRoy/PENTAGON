@@ -18,6 +18,18 @@ services:
       timeout: 5s
       retries: 20
 
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://pentagon_migrator:${PENTAGON_DB_PASSWORD:-local-migrator-password-change-me}@db:5432/pentagon
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
   api:
     build:
       context: .
@@ -26,7 +38,6 @@ services:
     environment:
       ENVIRONMENT: development
       DATABASE_URL: postgresql+asyncpg://pentagon_app:${PENTAGON_APP_DB_PASSWORD:-local-app-password-change-me}@db:5432/pentagon
-      MIGRATION_DATABASE_URL: postgresql+asyncpg://pentagon_migrator:${PENTAGON_DB_PASSWORD:-local-migrator-password-change-me}@db:5432/pentagon
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-local-only-change-this-secret-before-use-000000000000}
       JWT_ISSUER: pentagon
       JWT_AUDIENCE: pentagon-api
@@ -34,9 +45,11 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:8000:8000"
-    command: ["sh", "-c", "alembic upgrade head && uvicorn apps.api.main:app --host 0.0.0.0 --port 8000"]
+    command: ["uvicorn", "apps.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
 volumes:
   pentagon_postgres_data:
