@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from pentagon.api.app import create_app
+from pentagon.core.database import engine as application_engine
 from pentagon.core.security import hash_password
 
 
@@ -176,10 +177,7 @@ async def test_postgres_objective_task_agent_and_audit_api() -> None:
             assert update_task.status_code == 200
             assert update_task.json()["status"] == "queued"
 
-            objective_list = await client.get(
-                "/api/v1/objectives",
-                headers=owner_headers,
-            )
+            objective_list = await client.get("/api/v1/objectives", headers=owner_headers)
             assert objective_list.status_code == 200
             assert [item["id"] for item in objective_list.json()] == [objective["id"]]
 
@@ -265,3 +263,4 @@ async def test_postgres_objective_task_agent_and_audit_api() -> None:
                 {"owner": owner_id, "viewer": viewer_id},
             )
         await admin_engine.dispose()
+        await application_engine.dispose()
