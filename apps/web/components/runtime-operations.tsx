@@ -32,6 +32,30 @@ function niceStatus(value: string): string {
   return value.replaceAll("_", " ");
 }
 
+function usageSummary(payload: Record<string, unknown> | null): string | null {
+  if (!payload) return null;
+  const usageValue = payload.usage;
+  if (!usageValue || typeof usageValue !== "object" || Array.isArray(usageValue)) return null;
+  const usage = usageValue as Record<string, unknown>;
+  const promptTokens = usage.prompt_tokens;
+  const completionTokens = usage.completion_tokens;
+  const latency = payload.latency_ms;
+  if (
+    typeof promptTokens !== "number" ||
+    typeof completionTokens !== "number" ||
+    typeof latency !== "number" ||
+    !Number.isFinite(promptTokens) ||
+    !Number.isFinite(completionTokens) ||
+    !Number.isFinite(latency)
+  ) return null;
+  const provider = typeof payload.provider === "string" ? payload.provider : "model";
+  const model = typeof payload.model === "string" ? payload.model : "unknown";
+  return provider + " / " + model +
+    " · " + promptTokens.toLocaleString() + " prompt tokens" +
+    " · " + completionTokens.toLocaleString() + " completion tokens" +
+    " · " + latency.toLocaleString() + " ms";
+}
+
 export function RuntimeOperations() {
   const [context, setContext] = useState<ActiveContext | null>(null);
   const [agents, setAgents] = useState<Agent[]>([]);
@@ -262,14 +286,14 @@ export function RuntimeOperations() {
           <h2>Run operations</h2>
           <p>Route assigned work through policy, human approval and a bounded worker lease.</p>
         </div>
-        <span className="status-badge status-warning">No executor deployed</span>
+        <span className="status-badge status-warning">Restricted advisory worker</span>
       </div>
 
       <div className="governance-notice">
         <Icon name="shield-check" size={17} />
         <div>
-          <strong>Control plane only — no autonomous worker is running</strong>
-          <span>These controls register, approve and lease work. They do not invoke a model, shell, tool or external integration. A separately deployed sandboxed executor is still required to perform real work.</span>
+          <strong>Advisory execution only — no tools or external actions enabled</strong>
+          <span>Approved runs can be processed by the optional Ollama worker and returned as structured analysis with usage telemetry. Shell, browser, tool calling and external integration execution remain disabled.</span>
         </div>
       </div>
       {error ? <div className="inline-error" role="alert">{error}</div> : null}
@@ -346,6 +370,7 @@ export function RuntimeOperations() {
         {runs.map((run) => {
           const task = tasks.find((item) => item.id === run.task_id);
           const agent = agents.find((item) => item.id === run.agent_id);
+          const usage = usageSummary(run.output_payload);
           return (
             <article className="runtime-run-card" key={run.id}>
               <div className="runtime-run-top">
@@ -360,6 +385,7 @@ export function RuntimeOperations() {
                 <span>Deadline {new Date(run.hard_deadline_at).toLocaleString()}</span>
                 {run.worker_instance_id ? <span>Worker {run.worker_instance_id}</span> : null}
               </div>
+              {usage ? <div className="runtime-usage-facts"><Icon name="activity" size={12} /> {usage}</div> : null}
               {run.last_error_message ? <div className="runtime-run-error">{run.last_error_code}: {run.last_error_message}</div> : null}
               {run.output_payload ? <details className="runtime-output"><summary>Recorded output</summary><pre>{JSON.stringify(run.output_payload, null, 2)}</pre></details> : null}
               <div className="runtime-run-actions">
