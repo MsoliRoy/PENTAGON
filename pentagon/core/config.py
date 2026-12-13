@@ -13,6 +13,8 @@ _PLACEHOLDER_MARKERS = (
     "example",
 )
 _GITHUB_REPOSITORY_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$")
+_OXCART_CLIENT_ID_PATTERN = re.compile(r"^oxc_[A-Za-z0-9_-]{24}$")
+_OXCART_CLIENT_SECRET_PATTERN = re.compile(r"^oxcart_cs_[A-Za-z0-9_-]{64}$")
 
 
 def _database_parts(database_url: str) -> tuple[str, str, str]:
@@ -123,6 +125,22 @@ class Settings(BaseSettings):
     def empty_oxcart_workspace_is_unset(cls, value: object) -> object:
         if value == "":
             return None
+        return value
+
+    @field_validator("pentagon_oxcart_client_id")
+    @classmethod
+    def validate_oxcart_client_id(cls, value: str | None) -> str | None:
+        if value is not None and not _OXCART_CLIENT_ID_PATTERN.fullmatch(value):
+            raise ValueError("PENTAGON_OXCART_CLIENT_ID has an invalid service-client format.")
+        return value
+
+    @field_validator("pentagon_oxcart_client_secret")
+    @classmethod
+    def validate_oxcart_client_secret(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and not _OXCART_CLIENT_SECRET_PATTERN.fullmatch(
+            value.get_secret_value()
+        ):
+            raise ValueError("PENTAGON_OXCART_CLIENT_SECRET has an invalid service-secret format.")
         return value
 
     @field_validator("pentagon_oxcart_base_url")
