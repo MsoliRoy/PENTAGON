@@ -145,6 +145,7 @@ async def test_insufficient_service_scopes_fail_closed_before_resource_reads(
                 200,
                 json={
                     "access_token": _TOKEN,
+                    "token_type": "Bearer",
                     "expires_in": 300,
                     "scope": ["oxcart.executive_overview.read"],
                 },
@@ -174,7 +175,7 @@ async def test_invalid_resource_payload_fails_closed(config: OxcartClientConfig)
         if request.url.path.endswith("/service-token"):
             return httpx.Response(
                 200,
-                json={"access_token": _TOKEN, "expires_in": 300, "scope": _SCOPES},
+                json={"access_token": _TOKEN, "token_type": "Bearer", "expires_in": 300, "scope": _SCOPES},
             )
         if request.url.path.endswith("/overview"):
             return httpx.Response(
