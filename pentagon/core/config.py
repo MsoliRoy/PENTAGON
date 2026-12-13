@@ -107,6 +107,20 @@ class Settings(BaseSettings):
             raise ValueError("PENTAGON_GITHUB_ALLOWED_REPOSITORIES contains duplicates.")
         return ",".join(repositories)
 
+    @field_validator("pentagon_github_app_id", "pentagon_github_installation_id", mode="before")
+    @classmethod
+    def empty_github_identifiers_are_unset(cls, value: str | None) -> str | None:
+        if value == "":
+            return None
+        return value
+
+    @field_validator("pentagon_github_app_private_key", mode="before")
+    @classmethod
+    def empty_github_private_key_is_unset(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
     @field_validator("pentagon_github_app_id", "pentagon_github_installation_id")
     @classmethod
     def validate_github_numeric_identifiers(cls, value: str | None) -> str | None:
@@ -175,7 +189,10 @@ class Settings(BaseSettings):
                 (
                     self.pentagon_github_app_id,
                     self.pentagon_github_installation_id,
-                    self.pentagon_github_app_private_key,
+                    (
+                        self.pentagon_github_app_private_key is not None
+                        and bool(self.pentagon_github_app_private_key.get_secret_value().strip())
+                    ),
                     self.pentagon_github_allowed_repositories,
                 )
             )
