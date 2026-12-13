@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
-from uuid import UUID
+from datetime import datetime
 
 import httpx
 import pytest
