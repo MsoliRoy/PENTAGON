@@ -126,8 +126,8 @@ def test_oxcart_connection_requires_all_four_server_side_values() -> None:
 
 def test_production_oxcart_connection_requires_https_and_workspace_binding() -> None:
     common = {
-        "pentagon_oxcart_client_id": "oxc_pentagon_service_client",
-        "pentagon_oxcart_client_secret": SecretStr("oxcart-service-secret-" + "s" * 48),
+        "pentagon_oxcart_client_id": "oxc_" + "c" * 24,
+        "pentagon_oxcart_client_secret": SecretStr("oxcart_cs_" + "s" * 64),
         "pentagon_oxcart_workspace_id": "8d139db0-8256-4f52-9f16-0e8f3fb9bb17",
     }
     settings = _production_settings(
