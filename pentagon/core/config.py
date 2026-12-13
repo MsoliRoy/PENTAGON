@@ -1,6 +1,7 @@
+import re
 import urllib.parse
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _PLACEHOLDER_MARKERS = (
@@ -10,6 +11,7 @@ _PLACEHOLDER_MARKERS = (
     "password",
     "example",
 )
+_GITHUB_REPOSITORY_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
 
 def _database_parts(database_url: str) -> tuple[str, str, str]:
@@ -85,6 +87,49 @@ class Settings(BaseSettings):
     max_output_tokens: int = Field(default=1024, ge=128, le=4096)
     default_monthly_token_budget: int = Field(default=1000000, ge=10000, le=1000000000)
 
+    # A GitHub App is the only supported identity for this connector. A
+    # user token, PAT, browser credential or OXCART credential is not accepted.
+    pentagon_github_app_id: str | None = None
+    pentagon_github_installation_id: str | None = None
+    pentagon_github_app_private_key: SecretStr | None = None
+    pentagon_github_allowed_repositories: str = ""
+    pentagon_github_timeout_seconds: int = Field(default=10, ge=2, le=30)
+
+    @field_validator("pentagon_github_allowed_repositories")
+    @classmethod
+    def validate_github_repository_allowlist(cls, value: str) -> str:
+        repositories = [item.strip() for item in value.split(",") if item.strip()]
+        if any(not _GITHUB_REPOSITORY_PATTERN.fullmatch(item) for item in repositories):
+            raise ValueError(
+                "PENTAGON_GITHUB_ALLOWED_REPOSITORIES must contain owner/repository pairs."
+            )
+        if len({item.casefold() for item in repositories}) != len(repositories):
+            raise ValueError("PENTAGON_GITHUB_ALLOWED_REPOSITORIES contains duplicates.")
+        return ",".join(repositories)
+
+    @field_validator("pentagon_github_app_id", "pentagon_github_installation_id")
+    @classmethod
+    def validate_github_numeric_identifiers(cls, value: str | None) -> str | None:
+        if value is not None and (not value.isdigit() or len(value) > 24):
+            raise ValueError("GitHub App and installation identifiers must be numeric.")
+        return value
+
+    @property
+    def pentagon_github_repository_list(self) -> tuple[str, ...]:
+        return tuple(
+            item for item in self.pentagon_github_allowed_repositories.split(",") if item
+        )
+
+    @property
+    def pentagon_github_configured(self) -> bool:
+        return bool(
+            self.pentagon_github_app_id
+            and self.pentagon_github_installation_id
+            and self.pentagon_github_app_private_key
+            and self.pentagon_github_app_private_key.get_secret_value().strip()
+            and self.pentagon_github_repository_list
+        )
+
     @model_validator(mode="after")
     def validate_runtime_configuration(self) -> "Settings":
         if self.environment.lower() == "production":
@@ -124,6 +169,20 @@ class Settings(BaseSettings):
             if not self.require_mfa_for_sensitive_actions:
                 raise ValueError(
                     "Production must require recent MFA for sensitive governance actions."
+                )
+
+            github_values_present = any(
+                (
+                    self.pentagon_github_app_id,
+                    self.pentagon_github_installation_id,
+                    self.pentagon_github_app_private_key,
+                    self.pentagon_github_allowed_repositories,
+                )
+            )
+            if github_values_present and not self.pentagon_github_configured:
+                raise ValueError(
+                    "Production GitHub App configuration must include an App ID, "
+                    "installation ID, private key and explicit repository allowlist."
                 )
 
         if self.access_token_minutes < 5 or self.access_token_minutes > 120:
