@@ -173,3 +173,17 @@ async def test_upstream_error_does_not_expose_github_response_body(
 
     with pytest.raises(GitHubUpstreamUnavailable):
         await client.list_pull_requests("MsoliRoy/PENTAGON")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "repository",
+    ["../PENTAGON", "owner/../PENTAGON", "owner/repository/extra", "owner/"],
+)
+async def test_ambiguous_repository_paths_are_rejected(
+    github_config: GitHubAppConfig,
+    repository: str,
+) -> None:
+    client = GitHubAppClient(github_config)
+    with pytest.raises(GitHubRepositoryNotAllowed):
+        await client.list_pull_requests(repository)
