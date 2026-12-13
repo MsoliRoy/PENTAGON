@@ -7,14 +7,14 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
         "objective.read", "objective.create", "objective.plan", "objective.cancel",
         "task.read", "task.assign", "agent.read", "agent.manage", "agent.run.request", "agent.run.read", "agent.run.cancel", "agent.run.worker_manage",
         "approval.read", "approval.request", "approval.decide", "approval.cancel", "policy.manage",
-        "memory.read", "memory.write", "integration.manage", "audit.read",
+        "memory.read", "memory.write", "integration.read", "integration.manage", "audit.read",
     }),
     "admin": frozenset({
         "organisation.read", "workspace.read", "workspace.manage",
         "objective.read", "objective.create", "objective.plan", "objective.cancel",
         "task.read", "task.assign", "agent.read", "agent.run.request", "agent.run.read", "agent.run.cancel",
         "approval.read", "approval.request", "approval.decide", "approval.cancel",
-        "memory.read", "memory.write", "audit.read",
+        "memory.read", "memory.write", "integration.read", "audit.read",
     }),
     "member": frozenset({
         "organisation.read", "workspace.read", "objective.read", "objective.create",
@@ -22,7 +22,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     }),
     "viewer": frozenset({
         "organisation.read", "workspace.read", "objective.read", "task.read",
-        "agent.read", "approval.read", "audit.read",
+        "agent.read", "approval.read", "integration.read", "audit.read",
     }),
 }
 
