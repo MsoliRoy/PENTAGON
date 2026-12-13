@@ -2,9 +2,9 @@ name: PENTAGON CI
 
 on:
   push:
-    branches: ["main", "feat/**"]
+    branches: ["main", "feat/**", "architecture/**", "integration/**"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "feat/**", "architecture/**", "integration/**"]
 
 permissions:
   contents: read
