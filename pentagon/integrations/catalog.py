@@ -39,8 +39,8 @@ INTEGRATION_CATALOG: tuple[IntegrationDefinition, ...] = (
         "GitHub",
         "Read repository, pull-request, release and CI delivery evidence using a repository-scoped identity.",
         "internal",
-        "awaiting_identity",
-        "A PENTAGON-specific GitHub App identity and least-privilege repository allowlist are not yet connected.",
+        "credentials_required",
+        "The server-side read-only GitHub App connector is implemented. Configure its App identity, installation and explicit repository allowlist before live reads are available.",
     ),
     IntegrationDefinition(
         "roy_ai",
