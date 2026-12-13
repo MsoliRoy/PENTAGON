@@ -67,3 +67,8 @@ Each read response includes `source=github`, the repository and `retrieved_at`. 
 - Complete an independent security review and verify that the GitHub App installation is not broader than the approved repository set.
 
 This connector is an evidence reader. It does not authorize mission execution, approve a pull request, merge code, dispatch an OXCART task or trigger a workflow.
+
+
+## PENTAGON role access
+
+The private GitHub status, pull-request and workflow-run endpoints require `integration.github.read`, assigned only to PENTAGON workspace owners and administrators. The generic `integration.read` permission for viewing the integration catalogue does not grant access to private repository evidence.
