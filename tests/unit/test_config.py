@@ -77,3 +77,27 @@ def test_production_requires_distinct_migration_role_and_password() -> None:
 def test_development_keeps_local_defaults() -> None:
     settings = Settings(_env_file=None, environment="development")
     assert settings.environment == "development"
+
+
+def test_blank_github_app_environment_values_are_unconfigured() -> None:
+    settings = Settings(
+        _env_file=None,
+        pentagon_github_app_id="",
+        pentagon_github_installation_id="",
+        pentagon_github_app_private_key="",
+        pentagon_github_allowed_repositories="",
+    )
+    assert settings.pentagon_github_configured is False
+    assert settings.pentagon_github_repository_list == ()
+
+
+def test_github_allowlist_rejects_wildcards_and_malformed_values() -> None:
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, pentagon_github_allowed_repositories="*")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, pentagon_github_allowed_repositories="PENTAGON")
+
+
+def test_production_rejects_partial_github_app_configuration() -> None:
+    with pytest.raises(ValidationError):
+        _production_settings(pentagon_github_app_id="12345")
