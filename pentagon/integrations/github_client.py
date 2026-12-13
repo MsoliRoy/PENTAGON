@@ -73,7 +73,7 @@ class GitHubAppClient:
         }
         try:
             return jwt.encode(claims, self.config.private_key, algorithm="RS256")
-        except (TypeError, ValueError):
+        except Exception:
             raise GitHubUpstreamUnavailable from None
 
     async def _installation_token(
@@ -120,23 +120,28 @@ class GitHubAppClient:
     ) -> Any:
         canonical = self._require_allowed_repository(repository)
         owner, name = canonical.split("/", maxsplit=1)
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(self.config.timeout_seconds),
-            transport=self._transport,
-            trust_env=False,
-            follow_redirects=False,
-        ) as client:
-            token = await self._installation_token(client, canonical, permission)
-            response = await client.get(
-                f"{_API_ROOT}/repos/{owner}/{name}/{path}",
-                headers={
-                    "Accept": "application/vnd.github+json",
-                    "Authorization": f"Bearer {token}",
-                    "X-GitHub-Api-Version": _API_VERSION,
-                },
-                params=params,
-            )
-            return self._json_response(response, expected_status=200)
+        try:
+            async with httpx.AsyncClient(
+                timeout=httpx.Timeout(self.config.timeout_seconds),
+                transport=self._transport,
+                trust_env=False,
+                follow_redirects=False,
+            ) as client:
+                token = await self._installation_token(client, canonical, permission)
+                response = await client.get(
+                    f"{_API_ROOT}/repos/{owner}/{name}/{path}",
+                    headers={
+                        "Accept": "application/vnd.github+json",
+                        "Authorization": f"Bearer {token}",
+                        "X-GitHub-Api-Version": _API_VERSION,
+                    },
+                    params=params,
+                )
+                return self._json_response(response, expected_status=200)
+        except GitHubIntegrationError:
+            raise
+        except httpx.HTTPError:
+            raise GitHubUpstreamUnavailable from None
 
     async def list_pull_requests(
         self,
