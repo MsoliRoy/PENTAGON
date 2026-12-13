@@ -293,7 +293,7 @@ async def read_oxcart_evidence(
 ) -> OxcartEvidenceRead:
     client = _oxcart_client(context)
     try:
-        evidence = await client.read_evidence()
+        evidence = await client.read_evidence(correlation_id=str(context.correlation_id))
     except OxcartScopeNotGranted:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
