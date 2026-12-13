@@ -205,6 +205,23 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_runtime_configuration(self) -> "Settings":
+        oxcart_values_present = any(
+            (
+                self.pentagon_oxcart_base_url,
+                self.pentagon_oxcart_client_id,
+                (
+                    self.pentagon_oxcart_client_secret is not None
+                    and bool(self.pentagon_oxcart_client_secret.get_secret_value().strip())
+                ),
+                self.pentagon_oxcart_workspace_id,
+            )
+        )
+        if oxcart_values_present and not self.pentagon_oxcart_configured:
+            raise ValueError(
+                "OXCART integration requires a base URL, client ID, client secret "
+                "and one explicit PENTAGON workspace ID."
+            )
+
         if self.environment.lower() == "production":
             secret = self.jwt_secret_key.get_secret_value()
             if not _is_production_secret(secret):
@@ -261,22 +278,6 @@ class Settings(BaseSettings):
                     "installation ID, private key and explicit repository allowlist."
                 )
 
-            oxcart_values_present = any(
-                (
-                    self.pentagon_oxcart_base_url,
-                    self.pentagon_oxcart_client_id,
-                    (
-                        self.pentagon_oxcart_client_secret is not None
-                        and bool(self.pentagon_oxcart_client_secret.get_secret_value().strip())
-                    ),
-                    self.pentagon_oxcart_workspace_id,
-                )
-            )
-            if oxcart_values_present and not self.pentagon_oxcart_configured:
-                raise ValueError(
-                    "Production OXCART integration requires a base URL, client ID, "
-                    "client secret and one explicit PENTAGON workspace ID."
-                )
             if (
                 self.pentagon_oxcart_configured
                 and urllib.parse.urlsplit(self.pentagon_oxcart_base_url or "").scheme != "https"
