@@ -7,7 +7,7 @@ opaque access token and fixed API paths on a configured server-side origin.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlsplit
@@ -44,7 +44,7 @@ class OxcartUpstreamUnavailable(OxcartIntegrationError):
 class OxcartClientConfig:
     base_url: str
     client_id: str
-    client_secret: str
+    client_secret: str = field(repr=False, compare=False)
     timeout_seconds: float = 10.0
 
 
