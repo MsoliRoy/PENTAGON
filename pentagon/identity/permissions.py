@@ -7,14 +7,16 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
         "objective.read", "objective.create", "objective.plan", "objective.cancel",
         "task.read", "task.assign", "agent.read", "agent.manage", "agent.run.request", "agent.run.read", "agent.run.cancel", "agent.run.worker_manage",
         "approval.read", "approval.request", "approval.decide", "approval.cancel", "policy.manage",
-        "memory.read", "memory.write", "integration.read", "integration.manage", "audit.read",
+        "memory.read", "memory.write", "integration.read", "integration.manage",
+        "integration.github.read", "integration.oxcart.read", "audit.read",
     }),
     "admin": frozenset({
         "organisation.read", "workspace.read", "workspace.manage",
         "objective.read", "objective.create", "objective.plan", "objective.cancel",
         "task.read", "task.assign", "agent.read", "agent.run.request", "agent.run.read", "agent.run.cancel",
         "approval.read", "approval.request", "approval.decide", "approval.cancel",
-        "memory.read", "memory.write", "integration.read", "audit.read",
+        "memory.read", "memory.write", "integration.read",
+        "integration.github.read", "integration.oxcart.read", "audit.read",
     }),
     "member": frozenset({
         "organisation.read", "workspace.read", "objective.read", "objective.create",
