@@ -15,14 +15,14 @@ The API exposes the fixed group-system catalogue and permits an authorised works
 - PostgreSQL RLS is enabled and forced for the registry table. Runtime access is limited to SELECT and INSERT.
 - The database uniqueness constraint prevents duplicate registrations for the same system in one workspace.
 - Every registration emits an audit event containing the system key, read-only target mode and planned status.
-- Creating or listing a planning record makes no outbound request. The separate GitHub adapter now performs only explicitly requested, allowlisted pull-request and workflow metadata reads; it has no write methods or autonomous tool grant. All other provider connections remain unimplemented.
+- Creating or listing a planning record makes no outbound request. The separate GitHub adapter performs only explicitly requested, allowlisted pull-request and workflow metadata reads. The OXCART adapter retrieves only the bounded operational evidence contract and is pinned to one configured PENTAGON workspace. Both require provisioned credentials and successful staging acceptance; neither adds write methods or autonomous tool grants.
 - The desired mode is read_only; changing this registry to write-capable operation requires a separate design, authority model and approval path.
 
 ## Initial connection gates
 
 | System | Initial gate |
 |---|---|
-| OXCART | Provision a dedicated read-only service identity and publish a versioned machine-to-machine contract. Existing human-session routes are not sufficient. |
+| OXCART | Provider-side tenant-bound service identity and PENTAGON-side one-workspace read adapter are implemented on draft branches. Merge in dependency order, provision the one-time client secret and complete tenant/RLS staging acceptance before live access. |
 | GitHub | Read-only App adapter is implemented. Provision the PENTAGON-specific GitHub App, install it only on approved repositories, inject the private key server-side, confirm the repository allowlist and complete staging/security acceptance before the connection is verified. |
 | Roy AI | Qualify a model for the required capability, enable a PENTAGON-specific capability allowlist and verify application policy. The current legacy model route is not approved for strict reasoning. |
 | EVA | Reconcile the canonical runtime/API and prove household- and legal-entity-level authorisation before requesting data. |
@@ -50,3 +50,7 @@ The registry is a control-plane foundation only. These exit criteria remain mand
 ## Follow-on GitHub implementation
 
 See [GitHub App read-only connector](GITHUB_APP_READ_ONLY_CONNECTOR.md) for the implemented API, token scope, output minimisation, audit behaviour and activation requirements. The GitHub credential status endpoint reports configuration only; a successful repository read is still required to verify a live connection.
+
+## OXCART client implementation
+
+See [PENTAGON OXCART client](PENTAGON_OXCART_CLIENT.md) for the exact three read scopes, one-workspace binding, secret handling, operational evidence schema and activation checklist. The PENTAGON status endpoint reports configuration only; a successful evidence retrieval is required to verify live connectivity.
