@@ -16,7 +16,7 @@ import jwt
 
 _API_ROOT = "https://api.github.com"
 _API_VERSION = "2022-11-28"
-_REPOSITORY_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+_REPOSITORY_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
 
 class GitHubIntegrationError(Exception):
