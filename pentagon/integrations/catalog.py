@@ -31,8 +31,8 @@ INTEGRATION_CATALOG: tuple[IntegrationDefinition, ...] = (
         "OXCART Operating Platform",
         "Read approved operational and engineering delivery metadata without replacing OXCART as its system of record.",
         "internal",
-        "awaiting_identity",
-        "A dedicated read-only service identity and versioned machine-to-machine contract must be provisioned before data access.",
+        "credentials_required",
+        "The OXCART tenant-bound service identity and PENTAGON workspace-bound client are implemented on draft branches. Provision the service client and secret, then complete staging acceptance before live reads are enabled.",
     ),
     IntegrationDefinition(
         "github",
