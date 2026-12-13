@@ -34,7 +34,8 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 | Agent run control plane | Idempotent run admission, approval-gated queueing, scoped worker credentials, lease protocol, retry budget, deadlines and cancellation |
 | Advisory execution | Opt-in worker container; each run uses a short-lived resource-limited child process, strict structured output and heartbeat/cancellation handling; no tools or external side effects |
 | Runtime operations UI | Specialist task assignment, run requests, run-event monitoring, cancellation and owner-only worker credential lifecycle |
-| Usage and quota governance | Append-only per-run provider/model/token/latency records plus atomic monthly workspace token reservations/settlement; not a USD billing ledger |\n| Ecosystem connectivity | Workspace-scoped integration planning, server-side GitHub App evidence reads, and a one-workspace OXCART read-only service client; provider PRs are drafts and credentials/live activation remain pending |
+| Usage and quota governance | Append-only per-run provider/model/token/latency records plus atomic monthly workspace token reservations/settlement; not a USD billing ledger |
+| Ecosystem connectivity | Workspace-scoped integration planning, server-side GitHub App evidence reads, and a one-workspace OXCART read-only service client; provider PRs are drafts and credentials/live activation remain pending |
 
 ## Documentation
 
@@ -52,8 +53,10 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 - [Phase 12 workspace token budgets](docs/engineering/PHASE_12_WORKSPACE_TOKEN_BUDGETS.md)
 - [Production configuration and deployment gate](docs/engineering/PRODUCTION_CONFIGURATION.md)
 - [Phase 8 refresh-token lifecycle](docs/engineering/PHASE_8_REFRESH_TOKENS.md)
-- [Implementation audit](docs/engineering/IMPLEMENTATION_AUDIT.md)\n- [GitHub App read-only connector](docs/integrations/GITHUB_APP_READ_ONLY_CONNECTOR.md)
-- [OXCART read-only service client](docs/integrations/PENTAGON_OXCART_CLIENT.md)\n- [Roy AI Group integration gates](docs/integrations/PHASE_1_REGISTRY_AND_FIRST_CONNECTION_GATES.md)
+- [Implementation audit](docs/engineering/IMPLEMENTATION_AUDIT.md)
+- [GitHub App read-only connector](docs/integrations/GITHUB_APP_READ_ONLY_CONNECTOR.md)
+- [OXCART read-only service client](docs/integrations/PENTAGON_OXCART_CLIENT.md)
+- [Roy AI Group integration gates](docs/integrations/PHASE_1_REGISTRY_AND_FIRST_CONNECTION_GATES.md)
 
 ## Development
 
