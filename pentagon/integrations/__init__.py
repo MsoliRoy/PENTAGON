@@ -1,0 +1,1 @@
+"""Governed cross-system integration registry."""
