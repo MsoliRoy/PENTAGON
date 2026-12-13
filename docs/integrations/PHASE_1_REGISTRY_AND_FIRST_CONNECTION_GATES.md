@@ -2,7 +2,7 @@
 
 ## Delivery boundary
 
-Phase 1 delivers a workspace-scoped catalogue and planning registry. It does not establish a live network connection.
+Phase 1 delivered a workspace-scoped catalogue and planning registry. A subsequent increment adds a narrow server-side GitHub App read adapter, but credentials have not been provisioned and live access is not yet verified. The other catalogue entries remain planning records.
 
 A registered item means only that the workspace has included that system in its integration plan. It does not mean that credentials exist, a service is reachable, data has been retrieved, or an integration has passed acceptance.
 
@@ -15,7 +15,7 @@ The API exposes the fixed group-system catalogue and permits an authorised works
 - PostgreSQL RLS is enabled and forced for the registry table. Runtime access is limited to SELECT and INSERT.
 - The database uniqueness constraint prevents duplicate registrations for the same system in one workspace.
 - Every registration emits an audit event containing the system key, read-only target mode and planned status.
-- No health probe, outbound HTTP request, model call, write operation or autonomous tool grant is implemented by this increment.
+- Creating or listing a planning record makes no outbound request. The separate GitHub adapter now performs only explicitly requested, allowlisted pull-request and workflow metadata reads; it has no write methods or autonomous tool grant. All other provider connections remain unimplemented.
 - The desired mode is read_only; changing this registry to write-capable operation requires a separate design, authority model and approval path.
 
 ## Initial connection gates
@@ -23,7 +23,7 @@ The API exposes the fixed group-system catalogue and permits an authorised works
 | System | Initial gate |
 |---|---|
 | OXCART | Provision a dedicated read-only service identity and publish a versioned machine-to-machine contract. Existing human-session routes are not sufficient. |
-| GitHub | Provision a PENTAGON-specific GitHub App identity with an explicit repository allowlist and read-only permissions. |
+| GitHub | Read-only App adapter is implemented. Provision the PENTAGON-specific GitHub App, install it only on approved repositories, inject the private key server-side, confirm the repository allowlist and complete staging/security acceptance before the connection is verified. |
 | Roy AI | Qualify a model for the required capability, enable a PENTAGON-specific capability allowlist and verify application policy. The current legacy model route is not approved for strict reasoning. |
 | EVA | Reconcile the canonical runtime/API and prove household- and legal-entity-level authorisation before requesting data. |
 | ORBIT | Provision distinct OIDC service identities and grants; consume only validated and provenance-backed source states. |
@@ -46,3 +46,7 @@ A future connector must not be marked verified until it has:
 8. Integration tests against staging and an explicit security review before production enablement.
 
 The registry is a control-plane foundation only. These exit criteria remain mandatory.
+
+## Follow-on GitHub implementation
+
+See [GitHub App read-only connector](GITHUB_APP_READ_ONLY_CONNECTOR.md) for the implemented API, token scope, output minimisation, audit behaviour and activation requirements. The GitHub credential status endpoint reports configuration only; a successful repository read is still required to verify a live connection.
