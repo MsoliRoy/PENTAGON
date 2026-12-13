@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from pentagon.core.request_context import RequestContext
 from pentagon.governance.service import record_event
-from pentagon.integrations.catalog import INTEGRATIONS_BY_KEY, INTEGRATION_CATALOG, SystemKey
+from pentagon.integrations.catalog import INTEGRATION_CATALOG, INTEGRATIONS_BY_KEY, SystemKey
 from pentagon.integrations.models import IntegrationConnection
 from pentagon.integrations.schemas import IntegrationCatalogRead
 
