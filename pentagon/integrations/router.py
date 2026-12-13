@@ -142,7 +142,7 @@ async def register_integration(
 
 @router.get("/integrations/github/status", response_model=GitHubConnectionStatusRead)
 async def get_github_connection_status(
-    context: RequestContext = Depends(require_permission("integration.read")),
+    context: RequestContext = Depends(require_permission("integration.github.read")),
 ) -> GitHubConnectionStatusRead:
     configured = settings.pentagon_github_configured
     return GitHubConnectionStatusRead(
@@ -168,7 +168,7 @@ async def list_github_pull_requests(
     repo: str,
     state: Literal["open", "closed", "all"] = "open",
     per_page: int = Query(default=25, ge=1, le=50),
-    context: RequestContext = Depends(require_permission("integration.read")),
+    context: RequestContext = Depends(require_permission("integration.github.read")),
     session: AsyncSession = Depends(get_session),
 ) -> GitHubPullRequestsRead:
     repository = f"{owner}/{repo}"
@@ -204,7 +204,7 @@ async def list_github_workflow_runs(
     owner: str,
     repo: str,
     per_page: int = Query(default=25, ge=1, le=50),
-    context: RequestContext = Depends(require_permission("integration.read")),
+    context: RequestContext = Depends(require_permission("integration.github.read")),
     session: AsyncSession = Depends(get_session),
 ) -> GitHubWorkflowRunsRead:
     repository = f"{owner}/{repo}"
