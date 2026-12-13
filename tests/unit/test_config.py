@@ -101,3 +101,57 @@ def test_github_allowlist_rejects_wildcards_and_malformed_values() -> None:
 def test_production_rejects_partial_github_app_configuration() -> None:
     with pytest.raises(ValidationError):
         _production_settings(pentagon_github_app_id="12345")
+
+
+def test_blank_oxcart_environment_values_are_unconfigured() -> None:
+    settings = Settings(
+        _env_file=None,
+        pentagon_oxcart_base_url="",
+        pentagon_oxcart_client_id="",
+        pentagon_oxcart_client_secret="",
+        pentagon_oxcart_workspace_id="",
+    )
+    assert settings.pentagon_oxcart_configured is False
+    assert settings.pentagon_oxcart_workspace_id is None
+
+
+def test_oxcart_connection_requires_all_four_server_side_values() -> None:
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            pentagon_oxcart_base_url="https://oxcart.example.com",
+            pentagon_oxcart_client_id="oxc_service_client",
+        )
+
+
+def test_production_oxcart_connection_requires_https_and_workspace_binding() -> None:
+    common = {
+        "pentagon_oxcart_client_id": "oxc_pentagon_service_client",
+        "pentagon_oxcart_client_secret": SecretStr("oxcart-service-secret-" + "s" * 48),
+        "pentagon_oxcart_workspace_id": "8d139db0-8256-4f52-9f16-0e8f3fb9bb17",
+    }
+    settings = _production_settings(
+        pentagon_oxcart_base_url="https://oxcart.example.com",
+        **common,
+    )
+    assert settings.pentagon_oxcart_configured is True
+
+    with pytest.raises(ValidationError):
+        _production_settings(
+            pentagon_oxcart_base_url="http://oxcart.example.com",
+            **common,
+        )
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://user:password@oxcart.example.com",
+        "https://oxcart.example.com/api/v1",
+        "https://oxcart.example.com/?token=unsafe",
+        "file:///etc/passwd",
+    ],
+)
+def test_oxcart_base_url_rejects_credentials_paths_and_non_http_schemes(url: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, pentagon_oxcart_base_url=url)
