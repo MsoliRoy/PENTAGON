@@ -120,7 +120,7 @@ def test_oxcart_connection_requires_all_four_server_side_values() -> None:
         Settings(
             _env_file=None,
             pentagon_oxcart_base_url="https://oxcart.example.com",
-            pentagon_oxcart_client_id="oxc_service_client",
+            pentagon_oxcart_client_id="oxc_" + "c" * 24,
         )
 
 
