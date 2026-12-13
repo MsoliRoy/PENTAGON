@@ -85,8 +85,17 @@ class OxcartReadOnlyClient:
         except ValueError:
             raise OxcartUpstreamUnavailable from None
 
-    async def read_evidence(self) -> OxcartEvidenceRead:
+    async def read_evidence(
+        self,
+        *,
+        correlation_id: str | None = None,
+    ) -> OxcartEvidenceRead:
         timeout = httpx.Timeout(self.config.timeout_seconds)
+        trace_headers = (
+            {"X-Correlation-ID": correlation_id[:100]}
+            if correlation_id
+            else {}
+        )
         try:
             async with httpx.AsyncClient(
                 base_url=self._base_url,
@@ -100,6 +109,7 @@ class OxcartReadOnlyClient:
                     headers={
                         "Accept": "application/json",
                         "Content-Type": "application/json",
+                        **trace_headers,
                     },
                     json={
                         "grant_type": "client_credentials",
@@ -131,6 +141,7 @@ class OxcartReadOnlyClient:
                 headers = {
                     "Accept": "application/json",
                     "Authorization": f"Bearer {access_token}",
+                    **trace_headers,
                 }
                 overview_response = await client.get(
                     "/api/v1/integrations/pentagon/v1/overview",
