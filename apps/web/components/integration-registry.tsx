@@ -56,6 +56,48 @@ interface GitHubEvidence {
   workflowRuns: GitHubWorkflowRun[];
 }
 
+interface OxcartConnectionStatus {
+  state: "not_configured" | "credentials_configured";
+  access_mode: "read_only";
+  note: string;
+}
+
+interface OxcartOverview {
+  generated_at: string;
+  projects_total: number;
+  projects_by_status: Record<string, number>;
+  work_items_total: number;
+  work_items_by_status: Record<string, number>;
+  work_items_by_priority: Record<string, number>;
+}
+
+interface OxcartProject {
+  id: string;
+  name: string;
+  status: string;
+  priority: string;
+  created_at: string;
+  updated_at: string;
+}
+
+interface OxcartWorkItem {
+  id: string;
+  title: string;
+  work_type: string;
+  status: string;
+  priority: string;
+  project_id: string | null;
+  created_at: string;
+}
+
+interface OxcartEvidence {
+  source: "oxcart";
+  retrieved_at: string;
+  overview: OxcartOverview;
+  projects: OxcartProject[];
+  work_items: OxcartWorkItem[];
+}
+
 type ApiError = { detail?: string; message?: string };
 
 async function errorMessage(response: Response): Promise<string> {
@@ -88,14 +130,20 @@ export function IntegrationRegistry() {
   const [githubLoading, setGithubLoading] = useState(false);
   const [githubError, setGithubError] = useState("");
 
+  const [oxcartStatus, setOxcartStatus] = useState<OxcartConnectionStatus | null>(null);
+  const [oxcartEvidence, setOxcartEvidence] = useState<OxcartEvidence | null>(null);
+  const [oxcartLoading, setOxcartLoading] = useState(false);
+  const [oxcartError, setOxcartError] = useState("");
+
   const refresh = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const [registryResponse, contextResponse, githubResponse] = await Promise.all([
+      const [registryResponse, contextResponse, githubResponse, oxcartResponse] = await Promise.all([
         fetch("/api/integrations", { cache: "no-store" }),
         fetch("/api/context", { cache: "no-store" }),
         fetch("/api/integrations/github/status", { cache: "no-store" }),
+        fetch("/api/integrations/oxcart/status", { cache: "no-store" }),
       ]);
       if (!registryResponse.ok) throw new Error(await errorMessage(registryResponse));
       setItems((await registryResponse.json()) as IntegrationCatalogEntry[]);
@@ -110,6 +158,11 @@ export function IntegrationRegistry() {
       } else {
         setGithubStatus(null);
       }
+      if (oxcartResponse.ok) {
+        setOxcartStatus((await oxcartResponse.json()) as OxcartConnectionStatus);
+      } else {
+        setOxcartStatus(null);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Integration registry could not be loaded.");
     } finally {
@@ -118,6 +171,21 @@ export function IntegrationRegistry() {
   }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  async function inspectOxcartEvidence() {
+    setOxcartLoading(true);
+    setOxcartError("");
+    setOxcartEvidence(null);
+    try {
+      const response = await fetch("/api/integrations/oxcart/evidence", { cache: "no-store" });
+      if (!response.ok) throw new Error(await errorMessage(response));
+      setOxcartEvidence((await response.json()) as OxcartEvidence);
+    } catch (cause) {
+      setOxcartError(cause instanceof Error ? cause.message : "OXCART evidence could not be retrieved.");
+    } finally {
+      setOxcartLoading(false);
+    }
+  }
 
   async function register(systemKey: string) {
     setSaving(systemKey);
@@ -255,6 +323,100 @@ export function IntegrationRegistry() {
                     )}
                   </article>
                 </div>
+              ) : null}
+            </>
+          ) : null}
+        </section>
+      ) : null}
+
+      {oxcartStatus ? (
+        <section className="workspace-module">
+          <div className="module-list-heading">
+            <div>
+              <span className="eyebrow">READ-ONLY SOURCE / OXCART</span>
+              <h2>Operating platform evidence</h2>
+            </div>
+            <span className={"state-pill " + (oxcartStatus.state === "credentials_configured" ? "state-planned" : "state-blocked")}>
+              {oxcartStatus.state === "credentials_configured" ? "credentials configured — unverified" : "credentials required"}
+            </span>
+          </div>
+          <p>{oxcartStatus.note}</p>
+          {oxcartStatus.state === "credentials_configured" ? (
+            <>
+              <div className="agent-card-actions">
+                <button
+                  className="quiet-action"
+                  type="button"
+                  onClick={() => void inspectOxcartEvidence()}
+                  disabled={oxcartLoading}
+                >
+                  <Icon name="activity" size={14} />
+                  {oxcartLoading ? "Retrieving evidence…" : "Inspect OXCART operating evidence"}
+                </button>
+              </div>
+              {oxcartLoading ? <div className="module-loading">Reading OXCART operational metadata…</div> : null}
+              {oxcartError ? <div className="inline-error" role="alert">{oxcartError}</div> : null}
+              {oxcartEvidence ? (
+                <>
+                  <div className="agent-grid">
+                    <article className="agent-card">
+                      <div className="eyebrow">PORTFOLIO DELIVERY SUMMARY</div>
+                      <div className="agent-capabilities">
+                        <span>{oxcartEvidence.overview.projects_total} projects</span>
+                        <span>{oxcartEvidence.overview.work_items_total} work items</span>
+                      </div>
+                      <h3>Projects by status</h3>
+                      <div className="agent-requested-tools">
+                        {Object.entries(oxcartEvidence.overview.projects_by_status).map(([key, value]) => (
+                          <div key={key}><strong>{readinessLabel(key)}</strong><span>{value}</span></div>
+                        ))}
+                      </div>
+                      <h3>Work items by status</h3>
+                      <div className="agent-requested-tools">
+                        {Object.entries(oxcartEvidence.overview.work_items_by_status).map(([key, value]) => (
+                          <div key={key}><strong>{readinessLabel(key)}</strong><span>{value}</span></div>
+                        ))}
+                      </div>
+                      <h3>Work items by priority</h3>
+                      <div className="agent-requested-tools">
+                        {Object.entries(oxcartEvidence.overview.work_items_by_priority).map(([key, value]) => (
+                          <div key={key}><strong>{readinessLabel(key)}</strong><span>{value}</span></div>
+                        ))}
+                      </div>
+                      <span>Source updated {displayDate(oxcartEvidence.overview.generated_at)}</span>
+                      <span>Retrieved {displayDate(oxcartEvidence.retrieved_at)}</span>
+                    </article>
+                    <article className="agent-card">
+                      <h3>Recent project metadata</h3>
+                      {oxcartEvidence.projects.length === 0 ? <p>No project metadata returned.</p> : (
+                        <div className="agent-requested-tools">
+                          {oxcartEvidence.projects.map((item) => (
+                            <div key={item.id}>
+                              <strong>{item.name}</strong>
+                              <span>{readinessLabel(item.status)} · {readinessLabel(item.priority)}</span>
+                              <span>Updated {displayDate(item.updated_at)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </article>
+                    <article className="agent-card">
+                      <h3>Recent work-item metadata</h3>
+                      {oxcartEvidence.work_items.length === 0 ? <p>No work-item metadata returned.</p> : (
+                        <div className="agent-requested-tools">
+                          {oxcartEvidence.work_items.map((item) => (
+                            <div key={item.id}>
+                              <strong>{item.title}</strong>
+                              <span>{readinessLabel(item.work_type)} · {readinessLabel(item.status)} · {readinessLabel(item.priority)}</span>
+                              <span>Created {displayDate(item.created_at)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </article>
+                  </div>
+                  <p>Read-only evidence only. No finance, customer, HR, agent prompt, approval or task-dispatch data is exposed.</p>
+                </>
               ) : null}
             </>
           ) : null}
