@@ -113,12 +113,14 @@ class OxcartReadOnlyClient:
                     raise OxcartUpstreamUnavailable
                 access_token = token_payload.get("access_token")
                 expires_in = token_payload.get("expires_in")
+                token_type = token_payload.get("token_type")
                 scopes = token_payload.get("scope")
                 if (
                     not isinstance(access_token, str)
                     or not access_token.startswith("oxcart_at_")
-                    or not isinstance(expires_in, int)
-                    or expires_in <= 0
+                    or token_type != "Bearer"
+                    or type(expires_in) is not int
+                    or not 1 <= expires_in <= 300
                     or not isinstance(scopes, list)
                     or not set(_REQUIRED_SCOPES).issubset(
                         {scope for scope in scopes if isinstance(scope, str)}
