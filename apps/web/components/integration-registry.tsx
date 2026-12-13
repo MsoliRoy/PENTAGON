@@ -23,9 +23,9 @@ type ApiError = { detail?: string; message?: string };
 async function errorMessage(response: Response): Promise<string> {
   try {
     const body = (await response.json()) as ApiError;
-    return body.detail ?? body.message ?? \`Request failed (\${response.status}).\`;
+    return body.detail ?? body.message ?? "Request failed (" + response.status + ").";
   } catch {
-    return \`Request failed (\${response.status}).\`;
+    return "Request failed (" + response.status + ").";
   }
 }
 
@@ -122,7 +122,7 @@ export function IntegrationRegistry() {
           <article className="agent-card" key={item.system_key}>
             <div className="agent-card-top">
               <div className="agent-avatar"><Icon name="plug" size={20} /></div>
-              <span className={\`state-pill \${item.registered ? "state-planned" : item.readiness_state === "not_started" ? "" : "state-blocked"}\`}>
+              <span className={"state-pill " + (item.registered ? "state-planned" : item.readiness_state === "not_started" ? "" : "state-blocked")}>
                 {item.registered ? "planned" : readinessLabel(item.readiness_state)}
               </span>
             </div>
