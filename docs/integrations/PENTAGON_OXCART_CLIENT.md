@@ -69,3 +69,8 @@ The Integrations page reports whether the server-side configuration is present. 
 7. Confirm read audit events, absence of credentials in logs, and that OXCART's runtime role remains non-owner and NOBYPASSRLS. Only then change the connector's operational status from configured to verified.
 
 The implementation does not provision an OXCART service client, create secrets or activate production connectivity automatically.
+
+
+## PENTAGON role access
+
+The PENTAGON private OXCART status and evidence routes require `integration.oxcart.read`, assigned only to workspace owners and administrators. Members and viewers may see the generic integration catalogue but do not receive this provider-data permission. The API checks the permission server-side; hiding the panel in the UI is not the security control.
