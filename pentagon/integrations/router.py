@@ -22,6 +22,16 @@ from pentagon.integrations.github_schemas import (
     GitHubPullRequestsRead,
     GitHubWorkflowRunsRead,
 )
+from pentagon.integrations.oxcart_client import (
+    OxcartClientConfig,
+    OxcartIntegrationError,
+    OxcartReadOnlyClient,
+    OxcartScopeNotGranted,
+)
+from pentagon.integrations.oxcart_schemas import (
+    OxcartConnectionStatusRead,
+    OxcartEvidenceRead,
+)
 from pentagon.integrations.schemas import (
     IntegrationCatalogRead,
     IntegrationRegister,
@@ -34,6 +44,36 @@ from pentagon.integrations.service import (
 )
 
 router = APIRouter(tags=["integrations"])
+
+
+def _require_oxcart_workspace(context: RequestContext) -> None:
+    approved_workspace = settings.pentagon_oxcart_workspace_id
+    if approved_workspace is not None and context.workspace_id != approved_workspace:
+        # Do not disclose which workspace owns the configured OXCART identity.
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found.")
+
+
+def _oxcart_client(context: RequestContext) -> OxcartReadOnlyClient:
+    _require_oxcart_workspace(context)
+    if not settings.pentagon_oxcart_configured:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The PENTAGON OXCART read-only connection is not configured.",
+        )
+    secret = settings.pentagon_oxcart_client_secret
+    if secret is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The PENTAGON OXCART read-only connection is not configured.",
+        )
+    return OxcartReadOnlyClient(
+        OxcartClientConfig(
+            base_url=settings.pentagon_oxcart_base_url or "",
+            client_id=settings.pentagon_oxcart_client_id or "",
+            client_secret=secret.get_secret_value(),
+            timeout_seconds=float(settings.pentagon_oxcart_timeout_seconds),
+        )
+    )
 
 
 def _github_client() -> GitHubAppClient:
@@ -226,3 +266,63 @@ async def list_github_workflow_runs(
         retrieved_at=datetime.now(UTC),
         items=items,
     )
+
+
+
+@router.get("/integrations/oxcart/status", response_model=OxcartConnectionStatusRead)
+async def get_oxcart_connection_status(
+    context: RequestContext = Depends(require_permission("integration.read")),
+) -> OxcartConnectionStatusRead:
+    _require_oxcart_workspace(context)
+    configured = settings.pentagon_oxcart_configured
+    return OxcartConnectionStatusRead(
+        state="credentials_configured" if configured else "not_configured",
+        note=(
+            "A server-side OXCART service identity is configured for this workspace. "
+            "Live access is verified only when a read succeeds."
+            if configured
+            else "The workspace-bound OXCART client ID and secret have not been provisioned."
+        ),
+    )
+
+
+@router.get("/integrations/oxcart/evidence", response_model=OxcartEvidenceRead)
+async def read_oxcart_evidence(
+    context: RequestContext = Depends(require_permission("integration.read")),
+    session: AsyncSession = Depends(get_session),
+) -> OxcartEvidenceRead:
+    client = _oxcart_client(context)
+    try:
+        evidence = await client.read_evidence()
+    except OxcartScopeNotGranted:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The OXCART service identity does not have all approved read scopes.",
+        ) from None
+    except OxcartIntegrationError:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="OXCART could not provide verified read-only evidence.",
+        ) from None
+
+    await record_event(
+        session,
+        context,
+        event_type="integration.oxcart.read",
+        resource_type="oxcart_evidence",
+        resource_id=uuid4(),
+        metadata={
+            "provider": "oxcart",
+            "access_mode": "read_only",
+            "workspace_id": str(context.workspace_id),
+            "projects_returned": len(evidence.projects),
+            "work_items_returned": len(evidence.work_items),
+            "projects_total": evidence.overview.projects_total,
+            "work_items_total": evidence.overview.work_items_total,
+            "source_generated_at": evidence.overview.generated_at.isoformat(),
+            "retrieved_at": evidence.retrieved_at.isoformat(),
+            "correlation_id": str(context.correlation_id),
+        },
+    )
+    await session.commit()
+    return evidence
