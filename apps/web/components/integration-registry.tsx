@@ -201,7 +201,7 @@ export function IntegrationRegistry() {
                 {githubStatus.repositories.map((repository) => (
                   <article className="agent-card" key={repository}>
                     <div className="agent-card-top">
-                      <div className="agent-avatar"><Icon name="github" size={20} /></div>
+                      <div className="agent-avatar"><Icon name="globe" size={20} /></div>
                       <span className="state-pill">read only</span>
                     </div>
                     <h3>{repository}</h3>
@@ -213,7 +213,7 @@ export function IntegrationRegistry() {
                         onClick={() => void inspectGitHubRepository(repository)}
                         disabled={githubLoading}
                       >
-                        <Icon name="eye" size={14} />
+                        <Icon name="activity" size={14} />
                         {githubLoading && selectedRepository === repository ? "Loading evidence…" : "Inspect repository evidence"}
                       </button>
                     </div>
