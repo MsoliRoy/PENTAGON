@@ -1,5 +1,6 @@
 import re
 import urllib.parse
+from uuid import UUID
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -94,6 +95,64 @@ class Settings(BaseSettings):
     pentagon_github_app_private_key: SecretStr | None = None
     pentagon_github_allowed_repositories: str = ""
     pentagon_github_timeout_seconds: int = Field(default=10, ge=2, le=30)
+
+    # One explicit PENTAGON workspace is mapped to one OXCART tenant/client.
+    # Credentials are server-side only and are never exposed to the web tier.
+    pentagon_oxcart_base_url: str | None = None
+    pentagon_oxcart_client_id: str | None = None
+    pentagon_oxcart_client_secret: SecretStr | None = None
+    pentagon_oxcart_workspace_id: UUID | None = None
+    pentagon_oxcart_timeout_seconds: int = Field(default=10, ge=2, le=30)
+
+    @field_validator("pentagon_oxcart_base_url", "pentagon_oxcart_client_id", mode="before")
+    @classmethod
+    def empty_oxcart_values_are_unset(cls, value: str | None) -> str | None:
+        if value == "":
+            return None
+        return value
+
+    @field_validator("pentagon_oxcart_client_secret", mode="before")
+    @classmethod
+    def empty_oxcart_secret_is_unset(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("pentagon_oxcart_base_url")
+    @classmethod
+    def validate_oxcart_base_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        try:
+            parsed = urllib.parse.urlsplit(value)
+            port = parsed.port
+        except ValueError:
+            raise ValueError("PENTAGON_OXCART_BASE_URL must be a valid HTTP(S) origin.") from None
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username
+            or parsed.password
+            or parsed.path not in {"", "/"}
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError(
+                "PENTAGON_OXCART_BASE_URL must be an HTTP(S) origin without credentials, path, query or fragment."
+            )
+        if port is not None and not 1 <= port <= 65535:
+            raise ValueError("PENTAGON_OXCART_BASE_URL contains an invalid port.")
+        return value.rstrip("/")
+
+    @property
+    def pentagon_oxcart_configured(self) -> bool:
+        return bool(
+            self.pentagon_oxcart_base_url
+            and self.pentagon_oxcart_client_id
+            and self.pentagon_oxcart_client_secret
+            and self.pentagon_oxcart_client_secret.get_secret_value().strip()
+            and self.pentagon_oxcart_workspace_id
+        )
 
     @field_validator("pentagon_github_allowed_repositories")
     @classmethod
@@ -201,6 +260,28 @@ class Settings(BaseSettings):
                     "Production GitHub App configuration must include an App ID, "
                     "installation ID, private key and explicit repository allowlist."
                 )
+
+            oxcart_values_present = any(
+                (
+                    self.pentagon_oxcart_base_url,
+                    self.pentagon_oxcart_client_id,
+                    (
+                        self.pentagon_oxcart_client_secret is not None
+                        and bool(self.pentagon_oxcart_client_secret.get_secret_value().strip())
+                    ),
+                    self.pentagon_oxcart_workspace_id,
+                )
+            )
+            if oxcart_values_present and not self.pentagon_oxcart_configured:
+                raise ValueError(
+                    "Production OXCART integration requires a base URL, client ID, "
+                    "client secret and one explicit PENTAGON workspace ID."
+                )
+            if (
+                self.pentagon_oxcart_configured
+                and urllib.parse.urlsplit(self.pentagon_oxcart_base_url or "").scheme != "https"
+            ):
+                raise ValueError("Production OXCART integration requires HTTPS.")
 
         if self.access_token_minutes < 5 or self.access_token_minutes > 120:
             raise ValueError("ACCESS_TOKEN_MINUTES must be between 5 and 120.")
