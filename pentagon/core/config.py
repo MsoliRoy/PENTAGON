@@ -118,6 +118,13 @@ class Settings(BaseSettings):
             return None
         return value
 
+    @field_validator("pentagon_oxcart_workspace_id", mode="before")
+    @classmethod
+    def empty_oxcart_workspace_is_unset(cls, value: object) -> object:
+        if value == "":
+            return None
+        return value
+
     @field_validator("pentagon_oxcart_base_url")
     @classmethod
     def validate_oxcart_base_url(cls, value: str | None) -> str | None:
