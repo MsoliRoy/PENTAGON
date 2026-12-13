@@ -2,7 +2,7 @@
 
 ## Delivery boundary
 
-Phase 1 delivered a workspace-scoped catalogue and planning registry. A subsequent increment adds a narrow server-side GitHub App read adapter, but credentials have not been provisioned and live access is not yet verified. The other catalogue entries remain planning records.
+Phase 1 delivered a workspace-scoped catalogue and planning registry. Subsequent increments implement a narrow GitHub App read adapter and a one-workspace OXCART read-only adapter on separate draft branches. Neither has provisioned credentials or verified live access. The remaining catalogue entries are planning records.
 
 A registered item means only that the workspace has included that system in its integration plan. It does not mean that credentials exist, a service is reachable, data has been retrieved, or an integration has passed acceptance.
 
