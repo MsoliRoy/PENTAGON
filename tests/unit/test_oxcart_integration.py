@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from uuid import UUID
 
 import httpx
 import pytest
@@ -212,3 +213,32 @@ def test_client_rejects_non_origin_base_urls(config: OxcartClientConfig) -> None
                     client_secret=config.client_secret,
                 )
             )
+
+
+
+def test_oxcart_workspace_access_is_bound_to_the_configured_workspace(monkeypatch) -> None:
+    from fastapi import HTTPException
+
+    from pentagon.core.config import settings
+    from pentagon.core.request_context import RequestContext
+    from pentagon.integrations.router import _require_oxcart_workspace
+
+    approved_workspace = UUID("8d139db0-8256-4f52-9f16-0e8f3fb9bb17")
+    monkeypatch.setattr(settings, "pentagon_oxcart_workspace_id", approved_workspace)
+
+    context = RequestContext(
+        user_id=UUID("e475f7b6-f516-4ad6-9fc2-5a438039defb"),
+        organisation_id=UUID("e65dc512-c036-4f3c-b23b-26cdd9ff1784"),
+        workspace_id=approved_workspace,
+        organisation_role="owner",
+        workspace_role="owner",
+        permissions=frozenset({"integration.read"}),
+    )
+    _require_oxcart_workspace(context)
+
+    other_workspace = context.model_copy(
+        update={"workspace_id": UUID("d55f1e41-4bca-4e07-8ec0-2835014b5dc4")}
+    )
+    with pytest.raises(HTTPException) as exc:
+        _require_oxcart_workspace(other_workspace)
+    assert exc.value.status_code == 404
