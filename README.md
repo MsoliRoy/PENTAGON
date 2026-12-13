@@ -56,6 +56,7 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 - [Implementation audit](docs/engineering/IMPLEMENTATION_AUDIT.md)
 - [GitHub App read-only connector](docs/integrations/GITHUB_APP_READ_ONLY_CONNECTOR.md)
 - [OXCART read-only service client](docs/integrations/PENTAGON_OXCART_CLIENT.md)
+- [Executive Desk guided intake](docs/product/PENTAGON_EXECUTIVE_DESK_GUIDED_INTAKE.md)
 - [Roy AI Group integration gates](docs/integrations/PHASE_1_REGISTRY_AND_FIRST_CONNECTION_GATES.md)
 
 ## Development
