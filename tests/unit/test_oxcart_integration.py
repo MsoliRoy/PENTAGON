@@ -9,7 +9,6 @@ import pytest
 
 from pentagon.integrations.oxcart_client import (
     OxcartClientConfig,
-    OxcartIntegrationError,
     OxcartReadOnlyClient,
     OxcartScopeNotGranted,
     OxcartUpstreamUnavailable,
