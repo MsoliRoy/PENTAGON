@@ -18,6 +18,44 @@ interface IntegrationCatalogEntry {
   registered_at: string | null;
 }
 
+interface GitHubConnectionStatus {
+  state: "not_configured" | "credentials_configured";
+  access_mode: "read_only";
+  repositories: string[];
+  note: string;
+}
+
+interface GitHubPullRequest {
+  number: number;
+  title: string;
+  state: "open" | "closed";
+  draft: boolean;
+  merged: boolean;
+  head_branch: string;
+  base_branch: string;
+  created_at: string;
+  updated_at: string;
+  url: string;
+}
+
+interface GitHubWorkflowRun {
+  id: number;
+  name: string;
+  event: string;
+  status: string;
+  conclusion: string | null;
+  branch: string;
+  created_at: string;
+  updated_at: string;
+  url: string;
+}
+
+interface GitHubEvidence {
+  repository: string;
+  pullRequests: GitHubPullRequest[];
+  workflowRuns: GitHubWorkflowRun[];
+}
+
 type ApiError = { detail?: string; message?: string };
 
 async function errorMessage(response: Response): Promise<string> {
@@ -33,20 +71,31 @@ function readinessLabel(value: string): string {
   return value.split("_").join(" ");
 }
 
+function displayDate(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Timestamp unavailable" : date.toLocaleString();
+}
+
 export function IntegrationRegistry() {
   const [items, setItems] = useState<IntegrationCatalogEntry[]>([]);
   const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState("");
   const [error, setError] = useState("");
+  const [githubStatus, setGithubStatus] = useState<GitHubConnectionStatus | null>(null);
+  const [selectedRepository, setSelectedRepository] = useState("");
+  const [githubEvidence, setGithubEvidence] = useState<GitHubEvidence | null>(null);
+  const [githubLoading, setGithubLoading] = useState(false);
+  const [githubError, setGithubError] = useState("");
 
   const refresh = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const [registryResponse, contextResponse] = await Promise.all([
+      const [registryResponse, contextResponse, githubResponse] = await Promise.all([
         fetch("/api/integrations", { cache: "no-store" }),
         fetch("/api/context", { cache: "no-store" }),
+        fetch("/api/integrations/github/status", { cache: "no-store" }),
       ]);
       if (!registryResponse.ok) throw new Error(await errorMessage(registryResponse));
       setItems((await registryResponse.json()) as IntegrationCatalogEntry[]);
@@ -55,6 +104,11 @@ export function IntegrationRegistry() {
         setCanManage(body.context?.permissions.includes("integration.manage") ?? false);
       } else {
         setCanManage(false);
+      }
+      if (githubResponse.ok) {
+        setGithubStatus((await githubResponse.json()) as GitHubConnectionStatus);
+      } else {
+        setGithubStatus(null);
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Integration registry could not be loaded.");
@@ -86,17 +140,126 @@ export function IntegrationRegistry() {
     }
   }
 
+  async function inspectGitHubRepository(repository: string) {
+    const [owner, name] = repository.split("/", 2);
+    if (!owner || !name) return;
+    setSelectedRepository(repository);
+    setGithubLoading(true);
+    setGithubError("");
+    setGithubEvidence(null);
+    try {
+      const base = `/api/integrations/github/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
+      const [pullResponse, workflowResponse] = await Promise.all([
+        fetch(`${base}/pull-requests?state=all&per_page=20`, { cache: "no-store" }),
+        fetch(`${base}/workflow-runs?per_page=20`, { cache: "no-store" }),
+      ]);
+      if (!pullResponse.ok) throw new Error(await errorMessage(pullResponse));
+      if (!workflowResponse.ok) throw new Error(await errorMessage(workflowResponse));
+      const [pullBody, workflowBody] = await Promise.all([
+        pullResponse.json() as Promise<{ items: GitHubPullRequest[] }>,
+        workflowResponse.json() as Promise<{ items: GitHubWorkflowRun[] }>,
+      ]);
+      setGithubEvidence({
+        repository,
+        pullRequests: pullBody.items,
+        workflowRuns: workflowBody.items,
+      });
+    } catch (cause) {
+      setGithubError(cause instanceof Error ? cause.message : "GitHub evidence could not be retrieved.");
+    } finally {
+      setGithubLoading(false);
+    }
+  }
+
   return (
     <div className="workspace-module">
       <div className="governance-notice">
         <Icon name="lock" size={17} />
         <div>
-          <strong>Planning registry only — no live connections</strong>
-          <span>Adding a system records an integration plan. It does not connect to that system, retrieve data, store credentials, call a model or grant permission to execute external actions.</span>
+          <strong>Workspace plans with a controlled GitHub read connector</strong>
+          <span>GitHub can expose allowlisted pull-request and workflow metadata using short-lived, repository-scoped read tokens. Other systems remain planning entries; no write operations or autonomous external actions are enabled.</span>
         </div>
       </div>
 
       {error ? <div className="inline-error" role="alert">{error}</div> : null}
+
+      {githubStatus ? (
+        <section className="workspace-module">
+          <div className="module-list-heading">
+            <div>
+              <span className="eyebrow">READ-ONLY SOURCE / GITHUB</span>
+              <h2>Repository evidence</h2>
+            </div>
+            <span className={"state-pill " + (githubStatus.state === "credentials_configured" ? "state-planned" : "state-blocked")}>
+              {githubStatus.state === "credentials_configured" ? "credentials configured — unverified" : "credentials required"}
+            </span>
+          </div>
+          <p>{githubStatus.note}</p>
+          {githubStatus.state === "credentials_configured" ? (
+            <>
+              <div className="agent-grid">
+                {githubStatus.repositories.map((repository) => (
+                  <article className="agent-card" key={repository}>
+                    <div className="agent-card-top">
+                      <div className="agent-avatar"><Icon name="github" size={20} /></div>
+                      <span className="state-pill">read only</span>
+                    </div>
+                    <h3>{repository}</h3>
+                    <p>Pull-request and GitHub Actions metadata only. No source files, comments, user profiles or secrets are retrieved.</p>
+                    <div className="agent-card-actions">
+                      <button
+                        className="quiet-action"
+                        type="button"
+                        onClick={() => void inspectGitHubRepository(repository)}
+                        disabled={githubLoading}
+                      >
+                        <Icon name="eye" size={14} />
+                        {githubLoading && selectedRepository === repository ? "Loading evidence…" : "Inspect repository evidence"}
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+              {githubLoading ? <div className="module-loading">Retrieving allowlisted GitHub metadata…</div> : null}
+              {githubError ? <div className="inline-error" role="alert">{githubError}</div> : null}
+              {githubEvidence ? (
+                <div className="agent-grid">
+                  <article className="agent-card">
+                    <h3>Pull requests — {githubEvidence.repository}</h3>
+                    {githubEvidence.pullRequests.length === 0 ? <p>No pull requests were returned.</p> : (
+                      <div className="agent-requested-tools">
+                        {githubEvidence.pullRequests.map((item) => (
+                          <div key={item.number}>
+                            <strong>#{item.number} {item.title}</strong>
+                            <span>{item.state}{item.draft ? " · draft" : ""}{item.merged ? " · merged" : ""} · {item.head_branch} → {item.base_branch}</span>
+                            <span>Updated {displayDate(item.updated_at)}</span>
+                            <a href={item.url} target="_blank" rel="noopener noreferrer">Open on GitHub</a>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </article>
+                  <article className="agent-card">
+                    <h3>Workflow runs — {githubEvidence.repository}</h3>
+                    {githubEvidence.workflowRuns.length === 0 ? <p>No workflow runs were returned.</p> : (
+                      <div className="agent-requested-tools">
+                        {githubEvidence.workflowRuns.map((item) => (
+                          <div key={item.id}>
+                            <strong>{item.name} · #{item.id}</strong>
+                            <span>{item.status}{item.conclusion ? " · " + item.conclusion : ""} · {item.event}</span>
+                            <span>{item.branch} · {displayDate(item.updated_at)}</span>
+                            <a href={item.url} target="_blank" rel="noopener noreferrer">Open workflow run</a>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </article>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+        </section>
+      ) : null}
 
       <div className="module-list-heading">
         <div>
