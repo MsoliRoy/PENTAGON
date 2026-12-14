@@ -24,6 +24,10 @@ class WorkerCredential(Base):
     __tablename__ = "worker_credentials"
     __table_args__ = (
         UniqueConstraint("token_hash", name="uq_worker_credential_token_hash"),
+        CheckConstraint(
+            "worker_kind IN ('advisory', 'simulation')",
+            name="ck_worker_credentials_kind",
+        ),
         Index("ix_worker_credentials_workspace_active", "workspace_id", "is_active"),
     )
 
@@ -38,6 +42,7 @@ class WorkerCredential(Base):
         Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False
     )
     name: Mapped[str] = mapped_column(String(120), nullable=False)
+    worker_kind: Mapped[str] = mapped_column(String(24), nullable=False, default="advisory")
     token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

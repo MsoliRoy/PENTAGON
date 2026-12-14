@@ -9,6 +9,7 @@ from pentagon.core.config import (
     validate_migration_database_credentials,
 )
 from pentagon.core.database import Base
+from pentagon.foresight import models as foresight_models  # noqa: F401
 from pentagon.governance import approval_models as approval_models  # noqa: F401
 from pentagon.governance import models as governance_models  # noqa: F401
 from pentagon.identity import models as identity_models  # noqa: F401

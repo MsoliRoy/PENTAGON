@@ -135,6 +135,31 @@ services:
     command: ["python", "-m", "pentagon.executor"]
     networks: [worker_plane]
 
+  simulation-worker:
+    profiles: ["simulation"]
+    build:
+      context: ./simulation-poc
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    pids_limit: 64
+    mem_limit: 512m
+    cpus: 1.0
+    environment:
+      PENTAGON_SIMULATION_API_BASE_URL: http://api:8000
+      PENTAGON_SIMULATION_WORKER_TOKEN: ${PENTAGON_SIMULATION_WORKER_TOKEN:-}
+      PENTAGON_SIMULATION_WORKER_ID: ${PENTAGON_SIMULATION_WORKER_ID:-pentagon-mesa-worker-01}
+    depends_on:
+      api:
+        condition: service_healthy
+    entrypoint: ["python", "-m", "pentagon_simulation_poc.worker"]
+    networks: [worker_plane]
+
 networks:
   database:
     internal: true

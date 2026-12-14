@@ -9,6 +9,7 @@ description = "Isolated deterministic Mesa proof of concept for PENTAGON Foresig
 requires-python = ">=3.12,<3.16"
 dependencies = [
   "mesa==3.5.4",
+  "httpx>=0.27,<1",
 ]
 
 [project.optional-dependencies]
