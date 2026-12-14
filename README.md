@@ -35,6 +35,8 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 | Advisory execution | Opt-in worker container; each run uses a short-lived resource-limited child process, strict structured output and heartbeat/cancellation handling; no tools or external side effects |
 | Runtime operations UI | Specialist task assignment, run requests, run-event monitoring, cancellation and owner-only worker credential lifecycle |
 | Usage and quota governance | Append-only per-run provider/model/token/latency records plus atomic monthly workspace token reservations/settlement; not a USD billing ledger |
+| Simulation control plane | Tenant-scoped scenarios and immutable versions, policy-bound approvals, idempotent run admission, PostgreSQL claim queue, lease fencing, cancellation, reconciliation and accepted-result records |
+| Mesa execution | Separate Python 3.12 worker profile, Mesa 3.5.4, synthetic deterministic scenarios, bounded child process and result validation; no LLM or live data |
 
 ## Documentation
 
@@ -56,7 +58,7 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 
 ## Foresight & Simulation
 
-The following documents define the proposed PENTAGON Simulation & Foresight capability. The Mesa package is an isolated research POC; the runtime integration remains gated on the simulation-specific worker/control-plane changes.
+PENTAGON now includes a Mesa 3.5.4 runtime integrated with the platform identity, workspace policy, approval and worker-control foundations. The first release is restricted to built-in synthetic trade-corridor and fictional tax/investment scenarios. It is research-only, does not consume live CEEYU/ORBIT or EVA data, and does not make calibrated forecast or investment-suitability claims. The simulation worker remains opt-in and is not started by the default Compose profile.
 
 - [ADR-0001 — Simulation and Foresight](docs/architecture/ADR-0001-simulation-and-foresight.md)
 - [Reference Architecture](docs/architecture/SIMULATION-FORESIGHT-REFERENCE-ARCHITECTURE.md)
@@ -66,6 +68,7 @@ The following documents define the proposed PENTAGON Simulation & Foresight capa
 - [Implementation Plan](docs/implementation/SIMULATION-FORESIGHT-IMPLEMENTATION-PLAN.md)
 - [Durable Run Control Contract](docs/implementation/SIMULATION-DURABLE-RUN-CONTROL.md)
 - [Simulation Repository Reconciliation](docs/engineering/SIMULATION_REPOSITORY_RECONCILIATION.md)
+- [Simulation Runtime Integration and Operating Boundary](docs/engineering/SIMULATION_RUNTIME_INTEGRATION.md)
 
 ## Development
 
@@ -75,7 +78,9 @@ From the repository root, copy .env.example to .env, replace the local placehold
 docker compose up --build -d
 ~~~
 
-The command centre is served at http://127.0.0.1:3000. The FastAPI service is available locally at http://127.0.0.1:8000 for development. The advisory worker is not started by default. After creating a worker credential in Agent Workforce and configuring its token/provider in a protected environment, start it with docker compose --profile worker up --build -d worker.
+The command centre is served at http://127.0.0.1:3000. The FastAPI service is available locally at http://127.0.0.1:8000 for development. Neither the advisory worker nor the Mesa simulation worker starts by default. After creating an advisory worker credential and configuring its token/provider in a protected environment, start it with `docker compose --profile worker up --build -d worker`.
+
+The Mesa simulation worker requires a separate simulation-only credential created in the active workspace by an appropriately authorised owner/admin. Store its one-time token in the protected `PENTAGON_SIMULATION_WORKER_TOKEN` environment variable (never in source control), then start it explicitly with `docker compose --profile simulation up --build -d simulation-worker`. A workspace must have an enabled `foresight.simulation.run` policy with `require_approval` effect. Runs remain synthetic-only; the worker has no direct database access or LLM credentials.
 
 ## Production configuration
 
