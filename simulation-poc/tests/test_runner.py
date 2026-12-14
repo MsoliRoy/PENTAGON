@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import pytest
-
 from pentagon_simulation_poc.runner import run_scenario
 
 

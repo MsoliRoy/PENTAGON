@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import pytest
-
 from pentagon_simulation_poc.trade import (
     DEFAULT_TRADE_ACTORS,
     TradeActorSpec,

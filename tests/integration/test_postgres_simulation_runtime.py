@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from pentagon.api.app import create_app
+from pentagon.core.database import engine as application_engine
 from pentagon.core.security import hash_password
 
 
@@ -478,3 +479,4 @@ async def test_simulation_run_requires_approval_and_uses_separate_worker_lease()
                 {"requester": requester_id, "approver": approver_id},
             )
         await admin_engine.dispose()
+        await application_engine.dispose()
