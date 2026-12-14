@@ -522,17 +522,24 @@ async def create_simulation_run(
             status_code=403,
             detail="No enabled foresight.simulation.run policy exists; simulation is denied.",
         )
-    if policy.effect == "deny":
+    if policy.effect != "require_approval":
         await record_event(
             session,
             context,
             event_type="policy.action.denied",
             resource_type="policy_rule",
             resource_id=policy.id,
-            metadata={"action_key": SIMULATION_POLICY_KEY, "reason": "explicit_deny"},
+            metadata={
+                "action_key": SIMULATION_POLICY_KEY,
+                "reason": "simulation_requires_approval_policy",
+                "configured_effect": policy.effect,
+            },
         )
         await session.commit()
-        raise HTTPException(status_code=403, detail="Policy explicitly denies simulation runs.")
+        raise HTTPException(
+            status_code=403,
+            detail="Simulation runs require an enabled require_approval policy.",
+        )
 
     now = datetime.now(UTC)
     run = SimulationRun(
