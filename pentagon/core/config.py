@@ -1,6 +1,6 @@
 import urllib.parse
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _PLACEHOLDER_MARKERS = (
@@ -84,6 +84,18 @@ class Settings(BaseSettings):
     require_mfa_for_sensitive_actions: bool = False
     max_output_tokens: int = Field(default=1024, ge=128, le=4096)
     default_monthly_token_budget: int = Field(default=1000000, ge=10000, le=1000000000)
+    oxcart_base_url: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("PENTAGON_OXCART_BASE_URL", "oxcart_base_url"),
+    )
+    oxcart_client_id: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("PENTAGON_OXCART_CLIENT_ID", "oxcart_client_id"),
+    )
+    oxcart_client_secret: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("PENTAGON_OXCART_CLIENT_SECRET", "oxcart_client_secret"),
+    )
 
     @model_validator(mode="after")
     def validate_runtime_configuration(self) -> "Settings":
@@ -132,6 +144,52 @@ class Settings(BaseSettings):
             raise ValueError("Production access tokens must expire within 30 minutes.")
         if self.refresh_token_days < 1 or self.refresh_token_days > 90:
             raise ValueError("REFRESH_TOKEN_DAYS must be between 1 and 90.")
+        return self
+
+    @model_validator(mode="after")
+    def validate_oxcart_connector(self) -> "Settings":
+        configured = (
+            self.oxcart_base_url,
+            self.oxcart_client_id,
+            self.oxcart_client_secret,
+        )
+        if not any(configured):
+            return self
+        if not all(configured):
+            raise ValueError(
+                "OXCART connector configuration requires base URL, client ID and client secret."
+            )
+
+        assert self.oxcart_base_url is not None
+        assert self.oxcart_client_id is not None
+        assert self.oxcart_client_secret is not None
+        try:
+            parsed = urllib.parse.urlsplit(self.oxcart_base_url)
+            port = parsed.port
+        except ValueError:
+            raise ValueError("PENTAGON_OXCART_BASE_URL is invalid.") from None
+        del port
+        host = (parsed.hostname or "").lower()
+        if (
+            parsed.scheme not in {"https", "http"}
+            or not host
+            or parsed.username
+            or parsed.password
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError(
+                "PENTAGON_OXCART_BASE_URL must be an absolute HTTP(S) URL without credentials, query or fragment."
+            )
+        if parsed.scheme != "https" and not (
+            self.environment.lower() in {"development", "test"}
+            and host in {"localhost", "127.0.0.1", "::1"}
+        ):
+            raise ValueError("OXCART connector requires HTTPS outside local development.")
+        if not 16 <= len(self.oxcart_client_id) <= 80:
+            raise ValueError("PENTAGON_OXCART_CLIENT_ID has an invalid length.")
+        if len(self.oxcart_client_secret.get_secret_value()) < 32:
+            raise ValueError("PENTAGON_OXCART_CLIENT_SECRET must contain at least 32 characters.")
         return self
 
 
