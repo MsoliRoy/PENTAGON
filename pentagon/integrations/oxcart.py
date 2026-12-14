@@ -123,7 +123,7 @@ class OxcartClient:
         self._tokens: dict[str, tuple[str, float]] = {}
         self._token_lock = asyncio.Lock()
 
-    async def __aenter__(self) -> "OxcartClient":
+    async def __aenter__(self) -> OxcartClient:
         return self
 
     async def __aexit__(self, *_: object) -> None:

@@ -7,7 +7,6 @@ from pydantic import ValidationError
 
 from pentagon.core.config import Settings
 from pentagon.integrations.oxcart import (
-    OxcartAuthenticationError,
     OxcartClient,
     OxcartNotConfiguredError,
     OxcartPermissionError,
