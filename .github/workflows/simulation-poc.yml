@@ -1,0 +1,78 @@
+name: Simulation POC
+
+on:
+  push:
+    branches:
+      - docs/simulation-foresight-architecture
+    paths:
+      - "simulation-poc/**"
+      - ".github/workflows/simulation-poc.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "simulation-poc/**"
+      - ".github/workflows/simulation-poc.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simulation-poc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mesa-poc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    defaults:
+      run:
+        working-directory: simulation-poc
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: simulation-poc/pyproject.toml
+
+      - name: Install package and tests
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[test]"
+
+      - name: Run deterministic model tests
+        run: python -m pytest -q
+
+      - name: Build isolated worker image
+        run: docker build --tag pentagon-simulation-poc:ci .
+
+      - name: Smoke-test worker with restricted runtime
+        run: |
+          docker run --rm --network none --read-only --memory 512m --cpus 1 --pids-limit 64 --tmpfs /tmp:rw,noexec,nosuid,size=16m pentagon-simulation-poc:ci --scenario trade --steps 3 --seed 42
+          docker run --rm --network none --read-only --memory 512m --cpus 1 --pids-limit 64 --tmpfs /tmp:rw,noexec,nosuid,size=16m pentagon-simulation-poc:ci --scenario tax-investment --steps 3 --seed 42
+
+      - name: Verify CLI result envelopes
+        run: |
+          python -m pentagon_simulation_poc --scenario trade --steps 3 --seed 42 --output /tmp/trade.json
+          python -m pentagon_simulation_poc --scenario tax-investment --steps 3 --seed 42 --output /tmp/tax-investment.json
+          python -c "import json; [json.load(open(p, encoding='utf-8')) for p in ['/tmp/trade.json', '/tmp/tax-investment.json']]"
+
+      - name: Benchmark synthetic trade model
+        if: matrix.python-version == '3.12'
+        run: python -m pentagon_simulation_poc.benchmark --steps 100 --agent-counts 10 100 500 --output artifacts/mesa-benchmark.json
+
+      - name: Upload benchmark artifact
+        if: matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mesa-poc-benchmark-python-3.12
+          path: simulation-poc/artifacts/mesa-benchmark.json
+          retention-days: 14

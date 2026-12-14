@@ -54,6 +54,17 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 - [Phase 8 refresh-token lifecycle](docs/engineering/PHASE_8_REFRESH_TOKENS.md)
 - [Implementation audit](docs/engineering/IMPLEMENTATION_AUDIT.md)
 
+## Foresight & Simulation
+
+The following documents define the proposed PENTAGON Simulation & Foresight capability. They are architecture and delivery specifications; the Mesa package is an isolated research POC, not yet wired into the PENTAGON run control plane.
+
+- [ADR-0001 — Simulation and Foresight](docs/architecture/ADR-0001-simulation-and-foresight.md)
+- [Reference Architecture](docs/architecture/SIMULATION-FORESIGHT-REFERENCE-ARCHITECTURE.md)
+- [Engine Selection Assessment](docs/architecture/SIMULATION-ENGINE-SELECTION.md)
+- [Isolated Mesa Simulation POC](simulation-poc/README.md)
+- [Integration Contracts v1](docs/contracts/SIMULATION-FORESIGHT-INTEGRATION-CONTRACTS-v1.md)
+- [Implementation Plan](docs/implementation/SIMULATION-FORESIGHT-IMPLEMENTATION-PLAN.md)
+
 ## Development
 
 From the repository root, copy .env.example to .env, replace the local placeholders and run:
