@@ -65,7 +65,7 @@ class _TokenResponse(_StrictModel):
     access_token: str = Field(min_length=20, max_length=256)
     token_type: Literal["Bearer"]
     expires_in: int = Field(gt=15, le=300)
-    scope: list[OxcartScope] = Field(min_length=3, max_length=3)
+    scope: list[OxcartScope] = Field(min_length=1, max_length=3)
 
 
 @dataclass(frozen=True, slots=True)
