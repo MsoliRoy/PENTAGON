@@ -70,6 +70,10 @@ PENTAGON now includes a Mesa 3.5.4 runtime integrated with the platform identity
 - [Simulation Repository Reconciliation](docs/engineering/SIMULATION_REPOSITORY_RECONCILIATION.md)
 - [Simulation Runtime Integration and Operating Boundary](docs/engineering/SIMULATION_RUNTIME_INTEGRATION.md)
 
+## Integrations
+
+- [OXCART read-only connector contract](docs/integrations/OXCART_READ_ONLY_CONNECTOR.md)
+
 ## Development
 
 From the repository root, copy .env.example to .env, replace the local placeholders and run:

@@ -12,6 +12,7 @@ from pentagon.integrations.oxcart import (
     OxcartNotConfiguredError,
     OxcartPermissionError,
     OxcartProtocolError,
+    OxcartUnavailableError,
 )
 
 _TENANT_ID = "7f5c2b7e-6c2c-4f08-a7c4-9b84f1f45c20"
@@ -178,3 +179,96 @@ def test_unconfigured_connector_is_not_usable() -> None:
     configuration = Settings(_env_file=None, environment="development")
     with pytest.raises(OxcartNotConfiguredError):
         OxcartClient(configuration)
+
+
+@pytest.mark.asyncio
+async def test_project_metadata_is_typed_and_limit_is_forwarded() -> None:
+    async def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/auth/service-token"):
+            return httpx.Response(
+                200,
+                json=_token_response("oxcart.projects.read"),
+            )
+        assert request.url.path.endswith("/integrations/pentagon/v1/projects")
+        assert request.url.params.get("limit") == "7"
+        return httpx.Response(
+            200,
+            json=[
+                {
+                    "id": "6a79bb62-4f89-4d52-a5b2-3d3dd1d1a2c9",
+                    "name": "Portfolio migration",
+                    "status": "active",
+                    "priority": "high",
+                    "created_at": "2026-12-01T00:00:00Z",
+                    "updated_at": "2026-12-14T00:00:00Z",
+                }
+            ],
+        )
+
+    async with OxcartClient(
+        _configuration(), transport=httpx.MockTransport(handler)
+    ) as client:
+        projects = await client.projects(limit=7)
+
+    assert len(projects) == 1
+    assert projects[0].name == "Portfolio migration"
+
+
+@pytest.mark.asyncio
+async def test_redirect_is_not_followed() -> None:
+    requests: list[httpx.Request] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url.path.endswith("/auth/service-token"):
+            return httpx.Response(
+                200,
+                json=_token_response("oxcart.executive_overview.read"),
+            )
+        return httpx.Response(302, headers={"Location": "https://attacker.invalid/"})
+
+    async with OxcartClient(
+        _configuration(), transport=httpx.MockTransport(handler)
+    ) as client:
+        with pytest.raises(OxcartUnavailableError):
+            await client.executive_overview()
+
+    assert len(requests) == 2
+    assert requests[-1].url.host == "localhost"
+
+
+@pytest.mark.asyncio
+async def test_oversized_read_response_is_rejected() -> None:
+    async def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/auth/service-token"):
+            return httpx.Response(
+                200,
+                json=_token_response("oxcart.executive_overview.read"),
+            )
+        return httpx.Response(200, content=b" " * (1_048_577))
+
+    async with OxcartClient(
+        _configuration(), transport=httpx.MockTransport(handler)
+    ) as client:
+        with pytest.raises(OxcartProtocolError):
+            await client.executive_overview()
+
+
+def test_project_and_work_item_limits_are_bounded() -> None:
+    configuration = _configuration()
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500)
+
+    async def run_checks() -> None:
+        async with OxcartClient(
+            configuration, transport=httpx.MockTransport(handler)
+        ) as client:
+            with pytest.raises(ValueError):
+                await client.projects(limit=101)
+            with pytest.raises(ValueError):
+                await client.work_items(limit=0)
+
+    import asyncio
+
+    asyncio.run(run_checks())

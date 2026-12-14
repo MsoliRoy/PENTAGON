@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
@@ -56,7 +57,7 @@ class OxcartExecutiveOverview(_StrictModel):
     source: Literal["oxcart"]
     tenant_id: UUID
     organisation_id: UUID
-    generated_at: str
+    generated_at: datetime
     projects_total: int = Field(ge=0)
     projects_by_status: dict[str, int]
     work_items_total: int = Field(ge=0)
@@ -69,8 +70,8 @@ class OxcartProject(_StrictModel):
     name: str = Field(min_length=1, max_length=200)
     status: str = Field(min_length=1, max_length=48)
     priority: str = Field(min_length=1, max_length=48)
-    created_at: str
-    updated_at: str
+    created_at: datetime
+    updated_at: datetime
 
 
 class OxcartWorkItem(_StrictModel):
@@ -80,7 +81,7 @@ class OxcartWorkItem(_StrictModel):
     status: str = Field(min_length=1, max_length=48)
     priority: str = Field(min_length=1, max_length=48)
     project_id: UUID | None
-    created_at: str
+    created_at: datetime
 
 
 _PROJECTS_ADAPTER = TypeAdapter(list[OxcartProject])
@@ -163,6 +164,8 @@ class OxcartClient:
             raise OxcartUnavailableError("OXCART token endpoint is unavailable.") from None
 
         self._classify_response(response, operation="token request")
+        if len(response.content) > 65536:
+            raise OxcartProtocolError("OXCART token response exceeds the permitted size.")
         try:
             token = _TokenResponse.model_validate(response.json())
         except (ValueError, ValidationError):
@@ -216,6 +219,8 @@ class OxcartClient:
                     self._tokens.pop(scope, None)
                 continue
             self._classify_response(response, operation="read request")
+            if len(response.content) > 1_048_576:
+                raise OxcartProtocolError("OXCART read response exceeds the 1 MiB limit.")
             try:
                 return response.json()
             except ValueError:
