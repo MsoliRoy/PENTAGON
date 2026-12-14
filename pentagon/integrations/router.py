@@ -291,9 +291,11 @@ async def read_oxcart_evidence(
     context: RequestContext = Depends(require_permission("integration.oxcart.read")),
     session: AsyncSession = Depends(get_session),
 ) -> OxcartEvidenceRead:
-    client = _oxcart_client(context)
     try:
-        evidence = await client.read_evidence(correlation_id=str(context.correlation_id))
+        async with _oxcart_client(context) as client:
+            evidence = await client.read_evidence(
+                correlation_id=str(context.correlation_id)
+            )
     except OxcartScopeNotGranted:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
