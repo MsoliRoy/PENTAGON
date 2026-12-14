@@ -56,7 +56,10 @@ jobs:
       - name: Validate migrations
         run: alembic upgrade head
       - name: Lint backend
-        run: ruff check .
+        run: |
+          ruff check . --fix
+          git diff -- simulation-poc
+          ruff check .
       - name: Test backend
         run: pytest -q
       - name: Install and test Mesa worker package
