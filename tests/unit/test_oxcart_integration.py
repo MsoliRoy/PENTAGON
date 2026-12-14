@@ -16,15 +16,12 @@ from pentagon.integrations.oxcart_client import (
 
 _CLIENT_ID = "oxc_test_service_client"
 _CLIENT_SECRET = "oxcart_cs_" + "s" * 64
-_SCOPES = {
-    "overview": "oxcart.executive_overview.read",
-    "projects": "oxcart.projects.read",
-    "work_items": "oxcart.work_items.read",
-}
-_TOKEN_BY_SCOPE = {
-    scope: "oxcart_at_" + (str(index) * 72)
-    for index, scope in enumerate(_SCOPES.values(), start=1)
-}
+_SCOPES = [
+    "oxcart.executive_overview.read",
+    "oxcart.projects.read",
+    "oxcart.work_items.read",
+]
+_TOKEN = "oxcart_at_" + "t" * 72
 _TENANT_ID = "4d9be24d-19ad-4f4a-8d6b-0a9f55391c74"
 _ORGANISATION_ID = "c7e868d5-10ed-4f8a-a640-2ae0c596f729"
 
@@ -39,12 +36,15 @@ def config() -> OxcartClientConfig:
     )
 
 
-def _token_payload(scope: str, token: str | None = None) -> dict[str, object]:
+def _token_payload(
+    scopes: list[str] | None = None,
+    token: str = _TOKEN,
+) -> dict[str, object]:
     return {
-        "access_token": token or _TOKEN_BY_SCOPE[scope],
+        "access_token": token,
         "token_type": "Bearer",
         "expires_in": 300,
-        "scope": [scope],
+        "scope": scopes if scopes is not None else _SCOPES,
     }
 
 
@@ -89,24 +89,25 @@ def _work_items() -> list[dict[str, object]]:
     ]
 
 
-def _token_scope(request: httpx.Request) -> str:
+def _assert_token_request(request: httpx.Request) -> None:
     payload = json.loads(request.content)
-    assert payload["grant_type"] == "client_credentials"
-    assert payload["client_id"] == _CLIENT_ID
-    assert payload["client_secret"] == _CLIENT_SECRET
-    scopes = payload["scopes"]
-    assert isinstance(scopes, list) and len(scopes) == 1
-    return scopes[0]
+    assert payload == {
+        "grant_type": "client_credentials",
+        "client_id": _CLIENT_ID,
+        "client_secret": _CLIENT_SECRET,
+        "scopes": _SCOPES,
+    }
 
 
 @pytest.mark.asyncio
-async def test_evidence_uses_exact_scopes_strict_contract_and_fixed_read_paths(
+async def test_evidence_uses_exact_scope_bundle_strict_contract_and_fixed_paths(
     config: OxcartClientConfig,
 ) -> None:
     seen: list[tuple[str, str, str | None]] = []
-    token_requests: list[str] = []
+    token_calls = 0
 
     def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal token_calls
         seen.append(
             (
                 request.method,
@@ -115,27 +116,19 @@ async def test_evidence_uses_exact_scopes_strict_contract_and_fixed_read_paths(
             )
         )
         if request.url.path == "/api/v1/auth/service-token":
-            scope = _token_scope(request)
-            token_requests.append(scope)
+            token_calls += 1
+            _assert_token_request(request)
             assert request.headers["x-correlation-id"] == "corr-123"
-            return httpx.Response(200, json=_token_payload(scope))
+            return httpx.Response(200, json=_token_payload())
 
         assert request.headers["x-correlation-id"] == "corr-123"
+        assert request.headers["authorization"] == f"Bearer {_TOKEN}"
         if request.url.path.endswith("/overview"):
-            assert request.headers["authorization"] == (
-                f"Bearer {_TOKEN_BY_SCOPE[_SCOPES['overview']]}"
-            )
             return httpx.Response(200, json=_overview())
         if request.url.path.endswith("/projects"):
-            assert request.headers["authorization"] == (
-                f"Bearer {_TOKEN_BY_SCOPE[_SCOPES['projects']]}"
-            )
             assert request.url.params["limit"] == "50"
             return httpx.Response(200, json=_projects())
         if request.url.path.endswith("/work-items"):
-            assert request.headers["authorization"] == (
-                f"Bearer {_TOKEN_BY_SCOPE[_SCOPES['work_items']]}"
-            )
             assert request.url.params["limit"] == "50"
             return httpx.Response(200, json=_work_items())
         pytest.fail(f"Unexpected OXCART endpoint: {request.url.path}")
@@ -145,6 +138,7 @@ async def test_evidence_uses_exact_scopes_strict_contract_and_fixed_read_paths(
     ) as client:
         evidence = await client.read_evidence(correlation_id="corr-123")
 
+    assert token_calls == 1
     assert evidence.source == "oxcart"
     assert evidence.overview.tenant_id == UUID(_TENANT_ID)
     assert evidence.overview.organisation_id == UUID(_ORGANISATION_ID)
@@ -154,31 +148,25 @@ async def test_evidence_uses_exact_scopes_strict_contract_and_fixed_read_paths(
     assert evidence.projects[0].name == "PENTAGON integration"
     assert evidence.work_items[0].title == "Implement read-only connector"
     assert isinstance(evidence.retrieved_at, datetime)
-    assert set(token_requests) == set(_SCOPES.values())
     assert seen == [
         ("POST", "/api/v1/auth/service-token", None),
-        ("GET", "/api/v1/integrations/pentagon/v1/overview",
-         f"Bearer {_TOKEN_BY_SCOPE[_SCOPES['overview']]}"),
-        ("POST", "/api/v1/auth/service-token", None),
-        ("GET", "/api/v1/integrations/pentagon/v1/projects",
-         f"Bearer {_TOKEN_BY_SCOPE[_SCOPES['projects']]}"),
-        ("POST", "/api/v1/auth/service-token", None),
-        ("GET", "/api/v1/integrations/pentagon/v1/work-items",
-         f"Bearer {_TOKEN_BY_SCOPE[_SCOPES['work_items']]}"),
+        ("GET", "/api/v1/integrations/pentagon/v1/overview", f"Bearer {_TOKEN}"),
+        ("GET", "/api/v1/integrations/pentagon/v1/projects", f"Bearer {_TOKEN}"),
+        ("GET", "/api/v1/integrations/pentagon/v1/work-items", f"Bearer {_TOKEN}"),
     ]
 
 
 @pytest.mark.asyncio
-async def test_scope_mismatch_fails_closed_before_resource_read(
+async def test_invalid_scope_bundle_fails_closed_before_resource_reads(
     config: OxcartClientConfig,
 ) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/service-token"):
             return httpx.Response(
                 200,
-                json=_token_payload(_SCOPES["projects"]),
+                json=_token_payload(scopes=["oxcart.executive_overview.read"]),
             )
-        pytest.fail("A resource read must not use a token with the wrong scope.")
+        pytest.fail("A resource read must not use an incomplete scope grant.")
 
     async with OxcartReadOnlyClient(
         config, transport=httpx.MockTransport(handler)
@@ -191,23 +179,18 @@ async def test_scope_mismatch_fails_closed_before_resource_read(
 async def test_401_invalidates_token_and_retries_the_read_once(
     config: OxcartClientConfig,
 ) -> None:
-    overview_token_calls = 0
+    token_calls = 0
     overview_read_calls = 0
 
     def handler(request: httpx.Request) -> httpx.Response:
-        nonlocal overview_token_calls, overview_read_calls
+        nonlocal token_calls, overview_read_calls
         if request.url.path.endswith("/service-token"):
-            scope = _token_scope(request)
-            if scope == _SCOPES["overview"]:
-                overview_token_calls += 1
-                return httpx.Response(
-                    200,
-                    json=_token_payload(
-                        scope,
-                        token="oxcart_at_" + str(overview_token_calls) * 72,
-                    ),
-                )
-            return httpx.Response(200, json=_token_payload(scope))
+            token_calls += 1
+            _assert_token_request(request)
+            return httpx.Response(
+                200,
+                json=_token_payload(token="oxcart_at_" + str(token_calls) * 72),
+            )
 
         if request.url.path.endswith("/overview"):
             overview_read_calls += 1
@@ -226,7 +209,7 @@ async def test_401_invalidates_token_and_retries_the_read_once(
         evidence = await client.read_evidence()
 
     assert evidence.overview.projects_total == 3
-    assert overview_token_calls == 2
+    assert token_calls == 2
     assert overview_read_calls == 2
 
 
@@ -234,8 +217,7 @@ async def test_401_invalidates_token_and_retries_the_read_once(
 async def test_forbidden_response_is_sanitised(config: OxcartClientConfig) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/service-token"):
-            scope = _token_scope(request)
-            return httpx.Response(200, json=_token_payload(scope))
+            return httpx.Response(200, json=_token_payload())
         return httpx.Response(
             403,
             json={"detail": "internal tenant lookup information"},
@@ -250,11 +232,12 @@ async def test_forbidden_response_is_sanitised(config: OxcartClientConfig) -> No
 
 
 @pytest.mark.asyncio
-async def test_invalid_resource_payload_fails_closed(config: OxcartClientConfig) -> None:
+async def test_invalid_overview_fails_before_subsequent_resource_reads(
+    config: OxcartClientConfig,
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/service-token"):
-            scope = _token_scope(request)
-            return httpx.Response(200, json=_token_payload(scope))
+            return httpx.Response(200, json=_token_payload())
         if request.url.path.endswith("/overview"):
             payload = _overview()
             payload["projects_total"] = -1
@@ -269,14 +252,15 @@ async def test_invalid_resource_payload_fails_closed(config: OxcartClientConfig)
 
 
 @pytest.mark.asyncio
-async def test_unexpected_payload_fields_are_rejected(config: OxcartClientConfig) -> None:
+async def test_unexpected_overview_fields_are_rejected_before_other_reads(
+    config: OxcartClientConfig,
+) -> None:
     payload = _overview()
     payload["unexpected_internal_field"] = "must not be accepted"
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/service-token"):
-            scope = _token_scope(request)
-            return httpx.Response(200, json=_token_payload(scope))
+            return httpx.Response(200, json=_token_payload())
         return httpx.Response(200, json=payload)
 
     async with OxcartReadOnlyClient(
@@ -290,8 +274,7 @@ async def test_unexpected_payload_fields_are_rejected(config: OxcartClientConfig
 async def test_oversized_resource_response_is_rejected(config: OxcartClientConfig) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/service-token"):
-            scope = _token_scope(request)
-            return httpx.Response(200, json=_token_payload(scope))
+            return httpx.Response(200, json=_token_payload())
         return httpx.Response(200, content=b" " * (1_048_577))
 
     async with OxcartReadOnlyClient(
@@ -308,8 +291,7 @@ async def test_redirect_is_not_followed(config: OxcartClientConfig) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         requests.append(request)
         if request.url.path.endswith("/service-token"):
-            scope = _token_scope(request)
-            return httpx.Response(200, json=_token_payload(scope))
+            return httpx.Response(200, json=_token_payload())
         return httpx.Response(
             302,
             headers={"Location": "https://attacker.invalid/"},

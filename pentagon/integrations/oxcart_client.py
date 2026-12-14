@@ -1,8 +1,9 @@
-"""PENTAGON's scoped, read-only client for the OXCART service API.
+"""PENTAGON's bounded, read-only client for the OXCART service API.
 
-Each resource read uses a separate, exact-scope five-minute token. Tokens are
-cached only for the lifetime of this request-scoped client and are never
-persisted or logged. The client exposes no write methods.
+Each evidence request uses one short-lived token carrying exactly the three
+read scopes required by this bundle. The token is cached only for the lifetime
+of this request-scoped client, is never persisted or logged, and grants no
+write capability.
 """
 
 from __future__ import annotations
@@ -31,10 +32,11 @@ OxcartScope = Literal[
     "oxcart.projects.read",
     "oxcart.work_items.read",
 ]
-
-_OVERVIEW_SCOPE: OxcartScope = "oxcart.executive_overview.read"
-_PROJECTS_SCOPE: OxcartScope = "oxcart.projects.read"
-_WORK_ITEMS_SCOPE: OxcartScope = "oxcart.work_items.read"
+_EVIDENCE_SCOPES: tuple[OxcartScope, ...] = (
+    "oxcart.executive_overview.read",
+    "oxcart.projects.read",
+    "oxcart.work_items.read",
+)
 _TOKEN_RESPONSE_LIMIT = 65_536
 _RESOURCE_RESPONSE_LIMIT = 1_048_576
 
@@ -44,7 +46,7 @@ class OxcartIntegrationError(Exception):
 
 
 class OxcartScopeNotGranted(OxcartIntegrationError):
-    """The OXCART service identity lacks the exact scope needed for a read."""
+    """The OXCART service identity lacks the exact evidence-read grant."""
 
 
 class OxcartAuthenticationFailed(OxcartIntegrationError):
@@ -63,7 +65,7 @@ class _TokenResponse(_StrictModel):
     access_token: str = Field(min_length=20, max_length=256)
     token_type: Literal["Bearer"]
     expires_in: int = Field(gt=15, le=300)
-    scope: list[OxcartScope] = Field(min_length=1, max_length=1)
+    scope: list[OxcartScope] = Field(min_length=3, max_length=3)
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,7 +77,7 @@ class OxcartClientConfig:
 
 
 class OxcartReadOnlyClient:
-    """Request-scoped OXCART adapter with exact-scope token attenuation."""
+    """Request-scoped OXCART adapter with an exact, read-only scope bundle."""
 
     def __init__(
         self,
@@ -106,9 +108,8 @@ class OxcartReadOnlyClient:
 
         self._client_id = config.client_id
         self._client_secret = config.client_secret
-        self._base_url = config.base_url.rstrip("/") + "/"
         self._http = httpx.AsyncClient(
-            base_url=self._base_url,
+            base_url=config.base_url.rstrip("/") + "/",
             timeout=httpx.Timeout(config.timeout_seconds),
             limits=httpx.Limits(max_connections=5, max_keepalive_connections=2),
             transport=transport,
@@ -116,7 +117,7 @@ class OxcartReadOnlyClient:
             trust_env=False,
             headers={"Accept": "application/json"},
         )
-        self._tokens: dict[OxcartScope, tuple[str, float]] = {}
+        self._token: tuple[str, float] | None = None
         self._token_lock = asyncio.Lock()
         self._closed = False
 
@@ -130,7 +131,7 @@ class OxcartReadOnlyClient:
         if not self._closed:
             self._closed = True
             await self._http.aclose()
-            self._tokens.clear()
+            self._token = None
 
     @staticmethod
     def _classify_response(response: httpx.Response) -> None:
@@ -163,14 +164,14 @@ class OxcartReadOnlyClient:
                 "OXCART returned an invalid JSON response."
             ) from None
 
-    def _trace_headers(self, correlation_id: str | None) -> dict[str, str]:
+    @staticmethod
+    def _trace_headers(correlation_id: str | None) -> dict[str, str]:
         if not correlation_id:
             return {}
         return {"X-Correlation-ID": correlation_id[:100]}
 
     async def _send_token_request(
         self,
-        scope: OxcartScope,
         *,
         trace_headers: dict[str, str],
     ) -> _TokenResponse:
@@ -186,7 +187,7 @@ class OxcartReadOnlyClient:
                     "grant_type": "client_credentials",
                     "client_id": self._client_id,
                     "client_secret": self._client_secret,
-                    "scopes": [scope],
+                    "scopes": list(_EVIDENCE_SCOPES),
                 },
             ) as response:
                 self._classify_response(response)
@@ -209,32 +210,29 @@ class OxcartReadOnlyClient:
             ) from None
         if (
             not token.access_token.startswith("oxcart_at_")
-            or token.scope != [scope]
+            or len(token.scope) != len(_EVIDENCE_SCOPES)
+            or set(token.scope) != set(_EVIDENCE_SCOPES)
         ):
             raise OxcartScopeNotGranted(
-                "OXCART did not return the exact requested read scope."
+                "OXCART did not return the exact approved evidence-read scopes."
             )
         return token
 
     async def _access_token(
         self,
-        scope: OxcartScope,
         *,
         trace_headers: dict[str, str],
     ) -> str:
-        cached = self._tokens.get(scope)
+        cached = self._token
         if cached is not None and cached[1] > time.monotonic():
             return cached[0]
 
         async with self._token_lock:
-            cached = self._tokens.get(scope)
+            cached = self._token
             if cached is not None and cached[1] > time.monotonic():
                 return cached[0]
-            token = await self._send_token_request(
-                scope,
-                trace_headers=trace_headers,
-            )
-            self._tokens[scope] = (
+            token = await self._send_token_request(trace_headers=trace_headers)
+            self._token = (
                 token.access_token,
                 time.monotonic() + token.expires_in - 15,
             )
@@ -244,7 +242,6 @@ class OxcartReadOnlyClient:
         self,
         path: str,
         *,
-        scope: OxcartScope,
         trace_headers: dict[str, str],
         params: dict[str, int] | None = None,
     ) -> object:
@@ -253,7 +250,6 @@ class OxcartReadOnlyClient:
 
         for attempt in range(2):
             access_token = await self._access_token(
-                scope,
                 trace_headers=trace_headers,
             )
             try:
@@ -268,9 +264,9 @@ class OxcartReadOnlyClient:
                 ) as response:
                     if response.status_code == 401 and attempt == 0:
                         async with self._token_lock:
-                            cached = self._tokens.get(scope)
+                            cached = self._token
                             if cached is not None and cached[0] == access_token:
-                                self._tokens.pop(scope, None)
+                                self._token = None
                         continue
                     self._classify_response(response)
                     return await self._bounded_json(
@@ -294,48 +290,59 @@ class OxcartReadOnlyClient:
         correlation_id: str | None = None,
     ) -> OxcartEvidenceRead:
         trace_headers = self._trace_headers(correlation_id)
+
         overview_payload = await self._get_json(
             "/api/v1/integrations/pentagon/v1/overview",
-            scope=_OVERVIEW_SCOPE,
             trace_headers=trace_headers,
         )
-        projects_payload = await self._get_json(
-            "/api/v1/integrations/pentagon/v1/projects",
-            scope=_PROJECTS_SCOPE,
-            trace_headers=trace_headers,
-            params={"limit": 50},
-        )
-        work_items_payload = await self._get_json(
-            "/api/v1/integrations/pentagon/v1/work-items",
-            scope=_WORK_ITEMS_SCOPE,
-            trace_headers=trace_headers,
-            params={"limit": 50},
-        )
-
-        if not isinstance(projects_payload, list) or not isinstance(
-            work_items_payload, list
-        ):
-            raise OxcartUpstreamUnavailable(
-                "OXCART returned evidence outside the agreed response contract."
-            )
-
         try:
             overview = OxcartOverviewRead.model_validate(overview_payload)
+        except (ValidationError, ValueError, TypeError):
+            raise OxcartUpstreamUnavailable(
+                "OXCART executive overview does not match the agreed response contract."
+            ) from None
+
+        projects_payload = await self._get_json(
+            "/api/v1/integrations/pentagon/v1/projects",
+            trace_headers=trace_headers,
+            params={"limit": 50},
+        )
+        if not isinstance(projects_payload, list):
+            raise OxcartUpstreamUnavailable(
+                "OXCART project data does not match the agreed response contract."
+            )
+        try:
             projects = [
                 OxcartProjectRead.model_validate(item)
                 for item in projects_payload
             ]
+        except (ValidationError, ValueError, TypeError):
+            raise OxcartUpstreamUnavailable(
+                "OXCART project data does not match the agreed response contract."
+            ) from None
+
+        work_items_payload = await self._get_json(
+            "/api/v1/integrations/pentagon/v1/work-items",
+            trace_headers=trace_headers,
+            params={"limit": 50},
+        )
+        if not isinstance(work_items_payload, list):
+            raise OxcartUpstreamUnavailable(
+                "OXCART work-item data does not match the agreed response contract."
+            )
+        try:
             work_items = [
                 OxcartWorkItemRead.model_validate(item)
                 for item in work_items_payload
             ]
-            return OxcartEvidenceRead(
-                retrieved_at=datetime.now(UTC),
-                overview=overview,
-                projects=projects,
-                work_items=work_items,
-            )
         except (ValidationError, ValueError, TypeError):
             raise OxcartUpstreamUnavailable(
-                "OXCART evidence does not match the agreed response contract."
+                "OXCART work-item data does not match the agreed response contract."
             ) from None
+
+        return OxcartEvidenceRead(
+            retrieved_at=datetime.now(UTC),
+            overview=overview,
+            projects=projects,
+            work_items=work_items,
+        )
