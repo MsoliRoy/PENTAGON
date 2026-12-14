@@ -56,7 +56,7 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 
 ## Foresight & Simulation
 
-The following documents define the proposed PENTAGON Simulation & Foresight capability. They are architecture and delivery specifications; the Mesa package is an isolated research POC, not yet wired into the PENTAGON run control plane.
+The following documents define the proposed PENTAGON Simulation & Foresight capability. The Mesa package is an isolated research POC; the runtime integration remains gated on the simulation-specific worker/control-plane changes.
 
 - [ADR-0001 — Simulation and Foresight](docs/architecture/ADR-0001-simulation-and-foresight.md)
 - [Reference Architecture](docs/architecture/SIMULATION-FORESIGHT-REFERENCE-ARCHITECTURE.md)
@@ -64,6 +64,8 @@ The following documents define the proposed PENTAGON Simulation & Foresight capa
 - [Isolated Mesa Simulation POC](simulation-poc/README.md)
 - [Integration Contracts v1](docs/contracts/SIMULATION-FORESIGHT-INTEGRATION-CONTRACTS-v1.md)
 - [Implementation Plan](docs/implementation/SIMULATION-FORESIGHT-IMPLEMENTATION-PLAN.md)
+- [Durable Run Control Contract](docs/implementation/SIMULATION-DURABLE-RUN-CONTROL.md)
+- [Simulation Repository Reconciliation](docs/engineering/SIMULATION_REPOSITORY_RECONCILIATION.md)
 
 ## Development
 
