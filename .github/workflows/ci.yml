@@ -59,10 +59,16 @@ jobs:
         run: ruff check .
       - name: Test backend
         run: pytest -q
+      - name: Install and test Mesa worker package
+        run: |
+          python -m pip install -e "simulation-poc[test]"
+          pytest -q simulation-poc/tests
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
       - name: Build API image
         run: docker build --file apps/api/Dockerfile --tag pentagon-api:ci .
+      - name: Build isolated Mesa worker image
+        run: docker build --file simulation-poc/Dockerfile --tag pentagon-mesa-worker:ci simulation-poc
       - name: Build command centre image
         run: docker build --file apps/web/Dockerfile --tag pentagon-web:ci .
       - name: Start isolated Compose stack

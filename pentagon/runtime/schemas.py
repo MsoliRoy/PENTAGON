@@ -100,6 +100,7 @@ class WorkerCredentialRead(BaseModel):
     is_active: bool
     last_used_at: datetime | None
     created_at: datetime
+    worker_kind: Literal["advisory", "simulation"] = "advisory"
 
 
 class WorkerCredentialCreated(WorkerCredentialRead):
@@ -115,6 +116,7 @@ class WorkerPrincipal(BaseModel):
     credential_id: UUID
     organisation_id: UUID
     workspace_id: UUID
+    worker_kind: Literal["advisory", "simulation"] = "advisory"
 
 
 class WorkerClaimRequest(BaseModel):
