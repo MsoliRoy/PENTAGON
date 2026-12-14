@@ -1,0 +1,146 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pentagon
+      POSTGRES_USER: pentagon_migrator
+      POSTGRES_PASSWORD: ${PENTAGON_DB_PASSWORD:-local-migrator-password-change-me}
+      PENTAGON_APP_DB_PASSWORD: ${PENTAGON_APP_DB_PASSWORD:-local-app-password-change-me}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pentagon_postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/docker/init-app-role.sh:/docker-entrypoint-initdb.d/10-init-app-role.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pentagon_migrator -d pentagon"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [database]
+
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DATABASE_URL: postgresql+asyncpg://pentagon_app:${PENTAGON_APP_DB_PASSWORD:-local-app-password-change-me}@db:5432/pentagon
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://pentagon_migrator:${PENTAGON_DB_PASSWORD:-local-migrator-password-change-me}@db:5432/pentagon
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    networks: [database]
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DATABASE_URL: postgresql+asyncpg://pentagon_app:${PENTAGON_APP_DB_PASSWORD:-local-app-password-change-me}@db:5432/pentagon
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-local-only-change-this-secret-before-use-000000000000}
+      JWT_ISSUER: ${JWT_ISSUER:-pentagon}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-pentagon-api}
+      ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-30}
+      REFRESH_TOKEN_DAYS: ${REFRESH_TOKEN_DAYS:-30}
+      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-localhost}
+      WEBAUTHN_RP_NAME: ${WEBAUTHN_RP_NAME:-PENTAGON}
+      WEBAUTHN_ORIGIN: ${WEBAUTHN_ORIGIN:-http://localhost:3000}
+      REQUIRE_MFA_FOR_SENSITIVE_ACTIONS: ${REQUIRE_MFA_FOR_SENSITIVE_ACTIONS:-false}
+      MAX_OUTPUT_TOKENS: ${PENTAGON_MAX_OUTPUT_TOKENS:-1024}
+      DEFAULT_MONTHLY_TOKEN_BUDGET: ${PENTAGON_DEFAULT_MONTHLY_TOKEN_BUDGET:-1000000}
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8000:8000"
+    command: ["uvicorn", "apps.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=2)"
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks: [database, application, worker_plane]
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PENTAGON_API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 15s
+    networks: [application]
+
+  worker:
+    profiles: ["worker"]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    pids_limit: 64
+    mem_limit: 768m
+    cpus: 1.0
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      PENTAGON_WORKER_TOKEN: ${PENTAGON_WORKER_TOKEN:-}
+      PENTAGON_API_BASE_URL: http://api:8000/api/v1
+      PENTAGON_MODEL_BASE_URL: ${PENTAGON_MODEL_BASE_URL:-http://host.docker.internal:11434}
+      PENTAGON_MODEL_NAME: ${PENTAGON_MODEL_NAME:-qwen2.5:0.5b}
+      PENTAGON_WORKER_INSTANCE_ID: ${PENTAGON_WORKER_INSTANCE_ID:-pentagon-advisory-worker-01}
+      PENTAGON_POLL_INTERVAL_SECONDS: 3
+      PENTAGON_HEARTBEAT_INTERVAL_SECONDS: 20
+      PENTAGON_REQUEST_TIMEOUT_SECONDS: ${PENTAGON_REQUEST_TIMEOUT_SECONDS:-120}
+      PENTAGON_MAX_OUTPUT_TOKENS: ${PENTAGON_MAX_OUTPUT_TOKENS:-1024}
+      PENTAGON_SANDBOX_MEMORY_MB: ${PENTAGON_SANDBOX_MEMORY_MB:-512}
+      PENTAGON_SANDBOX_CPU_SECONDS: ${PENTAGON_SANDBOX_CPU_SECONDS:-180}
+      PENTAGON_SANDBOX_MAX_PROCESSES: ${PENTAGON_SANDBOX_MAX_PROCESSES:-8}
+      PENTAGON_SANDBOX_MAX_OPEN_FILES: ${PENTAGON_SANDBOX_MAX_OPEN_FILES:-32}
+    depends_on:
+      api:
+        condition: service_healthy
+    command: ["python", "-m", "pentagon.executor"]
+    networks: [worker_plane]
+
+networks:
+  database:
+    internal: true
+  application: {}
+  worker_plane:
+    internal: true
+
+volumes:
+  pentagon_postgres_data:

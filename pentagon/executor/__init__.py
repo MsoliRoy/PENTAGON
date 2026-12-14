@@ -1,0 +1,1 @@
+"""Restricted advisory worker for approved PENTAGON runs."""
