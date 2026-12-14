@@ -12,7 +12,6 @@ from typing import Any
 from pentagon_simulation_poc.investment import default_investment_model
 from pentagon_simulation_poc.trade import default_trade_model
 
-
 MAX_STEPS = 1_000
 
 
