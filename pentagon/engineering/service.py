@@ -4,9 +4,9 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from pentagon.runtime.budget_service import get_workspace_budget
-from pentagon.runtime.models import AgentRun, ModelUsageEvent
-from pentagon.work.models import Agent, Task
+import pentagon.runtime.budget_service as budget_service
+import pentagon.runtime.models as runtime_models
+import pentagon.work.models as work_models
 
 
 RUN_STATES = (
@@ -41,25 +41,25 @@ async def get_engineering_metrics(
     current = now or datetime.now(UTC)
     since = current - timedelta(days=days)
     run_scope = (
-        AgentRun.organisation_id == organisation_id,
-        AgentRun.workspace_id == workspace_id,
-        AgentRun.created_at >= since,
+        runtime_models.AgentRun.organisation_id == organisation_id,
+        runtime_models.AgentRun.workspace_id == workspace_id,
+        runtime_models.AgentRun.created_at >= since,
     )
 
     status_rows = await session.execute(
-        select(AgentRun.status, func.count(AgentRun.id))
+        select(runtime_models.AgentRun.status, func.count(runtime_models.AgentRun.id))
         .where(*run_scope)
-        .group_by(AgentRun.status)
+        .group_by(runtime_models.AgentRun.status)
     )
     run_counts = {str(state): int(count) for state, count in status_rows.all()}
     for state in RUN_STATES:
         run_counts.setdefault(state, 0)
 
     duration_rows = await session.execute(
-        select(AgentRun.started_at, AgentRun.completed_at).where(
+        select(runtime_models.AgentRun.started_at, runtime_models.AgentRun.completed_at).where(
             *run_scope,
-            AgentRun.started_at.is_not(None),
-            AgentRun.completed_at.is_not(None),
+            runtime_models.AgentRun.started_at.is_not(None),
+            runtime_models.AgentRun.completed_at.is_not(None),
         )
     )
     durations_ms = []
@@ -72,17 +72,17 @@ async def get_engineering_metrics(
     completed_attempts = run_counts["succeeded"] + run_counts["failed"]
 
     usage_scope = (
-        ModelUsageEvent.organisation_id == organisation_id,
-        ModelUsageEvent.workspace_id == workspace_id,
-        ModelUsageEvent.created_at >= since,
+        runtime_models.ModelUsageEvent.organisation_id == organisation_id,
+        runtime_models.ModelUsageEvent.workspace_id == workspace_id,
+        runtime_models.ModelUsageEvent.created_at >= since,
     )
     total_row = (
         await session.execute(
             select(
-                func.count(ModelUsageEvent.id),
-                func.coalesce(func.sum(ModelUsageEvent.prompt_tokens), 0),
-                func.coalesce(func.sum(ModelUsageEvent.completion_tokens), 0),
-                func.avg(ModelUsageEvent.latency_ms),
+                func.count(runtime_models.ModelUsageEvent.id),
+                func.coalesce(func.sum(runtime_models.ModelUsageEvent.prompt_tokens), 0),
+                func.coalesce(func.sum(runtime_models.ModelUsageEvent.completion_tokens), 0),
+                func.avg(runtime_models.ModelUsageEvent.latency_ms),
             ).where(*usage_scope)
         )
     ).one()
@@ -93,18 +93,18 @@ async def get_engineering_metrics(
 
     model_rows = await session.execute(
         select(
-            ModelUsageEvent.provider,
-            ModelUsageEvent.model,
-            func.count(ModelUsageEvent.id),
-            func.coalesce(func.sum(ModelUsageEvent.prompt_tokens), 0),
-            func.coalesce(func.sum(ModelUsageEvent.completion_tokens), 0),
-            func.avg(ModelUsageEvent.latency_ms),
+            runtime_models.ModelUsageEvent.provider,
+            runtime_models.ModelUsageEvent.model,
+            func.count(runtime_models.ModelUsageEvent.id),
+            func.coalesce(func.sum(runtime_models.ModelUsageEvent.prompt_tokens), 0),
+            func.coalesce(func.sum(runtime_models.ModelUsageEvent.completion_tokens), 0),
+            func.avg(runtime_models.ModelUsageEvent.latency_ms),
         )
         .where(*usage_scope)
-        .group_by(ModelUsageEvent.provider, ModelUsageEvent.model)
+        .group_by(runtime_models.ModelUsageEvent.provider, runtime_models.ModelUsageEvent.model)
         .order_by(
             func.sum(
-                ModelUsageEvent.prompt_tokens + ModelUsageEvent.completion_tokens
+                runtime_models.ModelUsageEvent.prompt_tokens + runtime_models.ModelUsageEvent.completion_tokens
             ).desc()
         )
     )
@@ -122,13 +122,13 @@ async def get_engineering_metrics(
             "average_latency_ms": round(float(latency), 1) if latency is not None else None,
         })
 
-    day_expression = func.date(ModelUsageEvent.created_at)
+    day_expression = func.date(runtime_models.ModelUsageEvent.created_at)
     daily_rows = await session.execute(
         select(
             day_expression,
-            func.count(ModelUsageEvent.id),
-            func.coalesce(func.sum(ModelUsageEvent.prompt_tokens), 0),
-            func.coalesce(func.sum(ModelUsageEvent.completion_tokens), 0),
+            func.count(runtime_models.ModelUsageEvent.id),
+            func.coalesce(func.sum(runtime_models.ModelUsageEvent.prompt_tokens), 0),
+            func.coalesce(func.sum(runtime_models.ModelUsageEvent.completion_tokens), 0),
         )
         .where(*usage_scope)
         .group_by(day_expression)
@@ -147,39 +147,39 @@ async def get_engineering_metrics(
         })
 
     source_rows = await session.execute(
-        select(ModelUsageEvent.source, func.count(ModelUsageEvent.id))
+        select(runtime_models.ModelUsageEvent.source, func.count(runtime_models.ModelUsageEvent.id))
         .where(*usage_scope)
-        .group_by(ModelUsageEvent.source)
+        .group_by(runtime_models.ModelUsageEvent.source)
     )
     sources = {str(source): int(count) for source, count in source_rows.all()}
 
     task_rows = await session.execute(
-        select(Task.status, func.count(Task.id))
+        select(work_models.Task.status, func.count(work_models.Task.id))
         .where(
-            Task.organisation_id == organisation_id,
-            Task.workspace_id == workspace_id,
+            work_models.Task.organisation_id == organisation_id,
+            work_models.Task.workspace_id == workspace_id,
         )
-        .group_by(Task.status)
+        .group_by(work_models.Task.status)
     )
     task_counts = {str(state): int(count) for state, count in task_rows.all()}
     for state in ("planned", "queued", "in_progress", "blocked", "completed", "cancelled"):
         task_counts.setdefault(state, 0)
 
     overdue_count = await session.scalar(
-        select(func.count(Task.id)).where(
-            Task.organisation_id == organisation_id,
-            Task.workspace_id == workspace_id,
-            Task.due_at.is_not(None),
-            Task.due_at < current,
-            Task.status.notin_(("completed", "cancelled")),
+        select(func.count(work_models.Task.id)).where(
+            work_models.Task.organisation_id == organisation_id,
+            work_models.Task.workspace_id == workspace_id,
+            work_models.Task.due_at.is_not(None),
+            work_models.Task.due_at < current,
+            work_models.Task.status.notin_(("completed", "cancelled")),
         )
     )
     completed_in_window = await session.scalar(
-        select(func.count(Task.id)).where(
-            Task.organisation_id == organisation_id,
-            Task.workspace_id == workspace_id,
-            Task.status == "completed",
-            Task.updated_at >= since,
+        select(func.count(work_models.Task.id)).where(
+            work_models.Task.organisation_id == organisation_id,
+            work_models.Task.workspace_id == workspace_id,
+            work_models.Task.status == "completed",
+            work_models.Task.updated_at >= since,
         )
     )
 
@@ -195,9 +195,9 @@ async def get_engineering_metrics(
     ).all()
 
     agent_run_rows = await session.execute(
-        select(AgentRun.agent_id, AgentRun.status, func.count(AgentRun.id))
+        select(runtime_models.AgentRun.agent_id, runtime_models.AgentRun.status, func.count(runtime_models.AgentRun.id))
         .where(*run_scope)
-        .group_by(AgentRun.agent_id, AgentRun.status)
+        .group_by(runtime_models.AgentRun.agent_id, runtime_models.AgentRun.status)
     )
     agent_run_counts: dict[UUID, dict[str, int]] = {}
     for agent_id, state, count in agent_run_rows.all():
@@ -205,13 +205,13 @@ async def get_engineering_metrics(
 
     agent_usage_rows = await session.execute(
         select(
-            ModelUsageEvent.agent_id,
-            func.coalesce(func.sum(ModelUsageEvent.prompt_tokens), 0),
-            func.coalesce(func.sum(ModelUsageEvent.completion_tokens), 0),
-            func.avg(ModelUsageEvent.latency_ms),
+            runtime_models.ModelUsageEvent.agent_id,
+            func.coalesce(func.sum(runtime_models.ModelUsageEvent.prompt_tokens), 0),
+            func.coalesce(func.sum(runtime_models.ModelUsageEvent.completion_tokens), 0),
+            func.avg(runtime_models.ModelUsageEvent.latency_ms),
         )
         .where(*usage_scope)
-        .group_by(ModelUsageEvent.agent_id)
+        .group_by(runtime_models.ModelUsageEvent.agent_id)
     )
     agent_usage: dict[UUID, dict[str, int | float | None]] = {}
     for agent_id, prompt, completion, latency in agent_usage_rows.all():
@@ -238,7 +238,7 @@ async def get_engineering_metrics(
             "success_rate_pct": _percentage(succeeded, succeeded + failed),
         })
 
-    budget = await get_workspace_budget(session, organisation_id, workspace_id, now=current)
+    budget = await budget_service.get_workspace_budget(session, organisation_id, workspace_id, now=current)
 
     return {
         "generated_at": current,
