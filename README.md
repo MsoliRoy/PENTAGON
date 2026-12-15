@@ -36,6 +36,16 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 | Runtime operations UI | Specialist task assignment, run requests, run-event monitoring, cancellation and owner-only worker credential lifecycle |
 | Usage and quota governance | Append-only per-run provider/model/token/latency records plus atomic monthly workspace token reservations/settlement; not a USD billing ledger |
 
+## General Intelligence Index
+
+The General Intelligence Index (GII) is governed by Roy AI Platform, which owns model profiles, capability qualification, evaluation evidence and provider routing. General in PENTAGON consumes only capabilities explicitly qualified and allowlisted for the PENTAGON application identity. PENTAGON does not maintain a parallel model registry or call model providers directly.
+
+- [GII integration contract](docs/architecture/GENERAL_INTELLIGENCE_INDEX_SPEC.md)
+- [PENTAGON / General integration plan](docs/implementation/GII_IMPLEMENTATION_PLAN.md)
+- [Authoritative Roy AI GII architecture](https://github.com/MsoliRoy/roy-ai-platform/blob/main/docs/GENERAL_INTELLIGENCE_INDEX.md)
+
+The current Gateway's legacy Qwen model is not qualified for general reasoning or sensitive data. GII documentation does not imply that any new capability or provider has been activated.
+
 ## Documentation
 
 - [Approved architecture baseline](docs/architecture/PENTAGON_Architecture_Baseline.md)
