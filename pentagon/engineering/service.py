@@ -185,12 +185,12 @@ async def get_engineering_metrics(
 
     agent_rows = (
         await session.execute(
-            select(Agent.id, Agent.name, Agent.status)
+            select(work_models.Agent.id, work_models.Agent.name, work_models.Agent.status)
             .where(
-                Agent.organisation_id == organisation_id,
-                Agent.workspace_id == workspace_id,
+                work_models.Agent.organisation_id == organisation_id,
+                work_models.Agent.workspace_id == workspace_id,
             )
-            .order_by(Agent.name)
+            .order_by(work_models.Agent.name)
         )
     ).all()
 
