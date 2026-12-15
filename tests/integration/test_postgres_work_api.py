@@ -171,7 +171,7 @@ async def test_postgres_objective_task_agent_and_audit_api() -> None:
 
             update_task = await client.patch(
                 f"/api/v1/tasks/{task['id']}",
-                headers=owner_headers,
+                headers={**owner_headers, "X-Correlation-ID": "corr-task-update"},
                 json={"status": "queued"},
             )
             assert update_task.status_code == 200
@@ -196,6 +196,9 @@ async def test_postgres_objective_task_agent_and_audit_api() -> None:
                 "task.created",
                 "task.updated",
             }
+            task_events = {event["event_type"]: event for event in audit.json()}
+            assert task_events["task.updated"]["correlation_id"] == "corr-task-update"
+            assert task_events["task.created"]["correlation_id"]
 
             viewer_login = await client.post(
                 "/api/v1/auth/token",

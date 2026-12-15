@@ -43,6 +43,7 @@ async def list_audit_events(
             "event_type": event.event_type,
             "resource_type": event.resource_type,
             "resource_id": event.resource_id,
+            "correlation_id": event.correlation_id,
             "metadata": event.metadata_json,
             "created_at": event.created_at,
         }

@@ -23,6 +23,7 @@ async def record_event(
             event_type=event_type,
             resource_type=resource_type,
             resource_id=resource_id,
+            correlation_id=context.correlation_id[:128],
             metadata_json=metadata or {},
         )
     )
