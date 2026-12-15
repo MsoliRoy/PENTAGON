@@ -82,7 +82,7 @@ export function EngineeringIntelligence({ initialMetrics }: { initialMetrics: En
             <option value={90}>Last 90 days</option>
           </select>
           <button type="button" onClick={() => void refresh()} disabled={loading}>
-            <Icon name="refresh-cw" size={13} /> {loading ? "Refreshing…" : "Refresh"}
+            <Icon name="activity" size={13} /> {loading ? "Refreshing…" : "Refresh"}
           </button>
         </div>
       </header>
