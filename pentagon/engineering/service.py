@@ -1,4 +1,3 @@
-from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -201,9 +200,9 @@ async def get_engineering_metrics(
         .where(*run_scope)
         .group_by(AgentRun.agent_id, AgentRun.status)
     )
-    agent_run_counts: dict[UUID, dict[str, int]] = defaultdict(dict)
+    agent_run_counts: dict[UUID, dict[str, int]] = {}
     for agent_id, state, count in agent_run_rows.all():
-        agent_run_counts[agent_id][str(state)] = int(count)
+        agent_run_counts.setdefault(agent_id, {})[str(state)] = int(count)
 
     agent_usage_rows = await session.execute(
         select(
