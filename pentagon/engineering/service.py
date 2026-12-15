@@ -1,5 +1,4 @@
 from datetime import UTC, datetime, timedelta
-from typing import Any
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -35,7 +34,7 @@ async def get_engineering_metrics(
     *,
     days: int = 30,
     now: datetime | None = None,
-) -> dict[str, Any]:
+) -> dict[str, object]:
     if days not in {7, 30, 90}:
         raise ValueError("Engineering metrics window must be 7, 30 or 90 days.")
 
@@ -214,7 +213,7 @@ async def get_engineering_metrics(
         .where(*usage_scope)
         .group_by(ModelUsageEvent.agent_id)
     )
-    agent_usage: dict[UUID, dict[str, Any]] = {}
+    agent_usage: dict[UUID, dict[str, int | float | None]] = {}
     for agent_id, prompt, completion, latency in agent_usage_rows.all():
         agent_usage[agent_id] = {
             "total_tokens": int(prompt or 0) + int(completion or 0),
