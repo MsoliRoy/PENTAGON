@@ -302,5 +302,6 @@ async def read_context(
         workspace_id=context.workspace_id,
         organisation_role=context.organisation_role,
         workspace_role=context.workspace_role,
+        correlation_id=context.correlation_id,
         permissions=sorted(context.permissions),
     )

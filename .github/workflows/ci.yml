@@ -45,8 +45,11 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - name: Install dependencies
-        run: python -m pip install --upgrade pip && pip install ".[dev]"
+      - name: Install dependencies (pinned)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r constraints.txt
+          pip install --no-deps ".[dev]"
       - name: Create restricted application database role
         run: |
           psql "postgresql://pentagon_migrator:test-migrator-password@localhost:5432/pentagon" -v ON_ERROR_STOP=1 <<'SQL'
@@ -66,10 +69,14 @@ jobs:
         run: pytest -q
       - name: Install and test Mesa worker package
         run: |
-          python -m pip install -e "simulation-poc[test]"
+          python -m pip install -r simulation-poc/constraints.txt
+          python -m pip install --no-deps -e "simulation-poc[test]"
+          python -m pip install pytest==8.4.2 pytest-asyncio==1.5.0
           pytest -q simulation-poc/tests
       - name: Validate Docker Compose configuration
-        run: docker compose config --quiet
+        run: |
+          docker compose config --quiet
+          docker compose -f compose.yaml -f compose.production.yaml config --quiet
       - name: Build API image
         run: docker build --file apps/api/Dockerfile --tag pentagon-api:ci .
       - name: Build isolated Mesa worker image
@@ -111,7 +118,7 @@ jobs:
           node-version: "22"
       - name: Install frontend dependencies
         working-directory: apps/web
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Type-check frontend
         working-directory: apps/web
         run: npm run typecheck

@@ -39,6 +39,7 @@ export async function POST(request: NextRequest) {
     if (!upstream.ok) {
       const status = upstream.status === 401 || upstream.status === 429 ? upstream.status : 502;
       const retryAfter = upstream.headers.get("retry-after");
+      const correlationId = upstream.headers.get("x-correlation-id");
       return NextResponse.json(
         {
           message: status === 401
@@ -47,7 +48,13 @@ export async function POST(request: NextRequest) {
               ? "Too many unsuccessful sign-in attempts. Try again later."
               : "Authentication is temporarily unavailable.",
         },
-        { status, headers: retryAfter ? { "Retry-After": retryAfter } : undefined },
+        {
+          status,
+          headers: {
+            ...(retryAfter ? { "Retry-After": retryAfter } : {}),
+            ...(correlationId ? { "X-Correlation-ID": correlationId } : {}),
+          },
+        },
       );
     }
 

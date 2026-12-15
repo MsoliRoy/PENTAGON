@@ -1,5 +1,5 @@
 from datetime import UTC, datetime, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import jwt
 from fastapi import Depends, Header, HTTPException, Request, status
@@ -87,6 +87,8 @@ async def resolve_request_context(
     session: AsyncSession,
     organisation_id: UUID,
     workspace_id: UUID,
+    *,
+    correlation_id: str | None = None,
 ) -> RequestContext:
     await _set_user_scope(session, current_user.id)
     org_membership = await session.scalar(
@@ -138,11 +140,13 @@ async def resolve_request_context(
         workspace_id=workspace_id,
         organisation_role=org_membership.role_key,
         workspace_role=workspace_membership.role_key,
+        correlation_id=correlation_id or uuid4().hex,
         permissions=permissions,
     )
 
 
 async def get_request_context(
+    request: Request,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
     organisation_id: str | None = Header(default=None, alias="X-Organisation-ID"),
@@ -160,7 +164,14 @@ async def get_request_context(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid organisation or workspace identifier.",
         ) from None
-    return await resolve_request_context(current_user, session, org_id, ws_id)
+    correlation_id = str(getattr(request.state, "correlation_id", "")) or "unknown"
+    return await resolve_request_context(
+        current_user,
+        session,
+        org_id,
+        ws_id,
+        correlation_id=correlation_id,
+    )
 
 
 def require_permission(permission: str):
