@@ -36,6 +36,11 @@ jobs:
       PENTAGON_TEST_APP_DATABASE_URL: postgresql+asyncpg://pentagon_app:test-app-password@localhost:5432/pentagon
     steps:
       - uses: actions/checkout@v4
+      - name: Verify database bootstrap scripts are executable
+        run: |
+          test -x infrastructure/docker/init-app-role.sh
+          git ls-files -s infrastructure/docker/init-app-role.sh | grep -q '^100755' \
+            || { echo "init-app-role.sh must be committed with mode 100755"; exit 1; }
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
