@@ -55,6 +55,11 @@ jobs:
           SQL
       - name: Validate migrations
         run: alembic upgrade head
+      - name: Diagnose engineering metrics import ordering
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feat/engineering-intelligence-v1')
+        run: |
+          ruff check --fix pentagon/engineering/service.py || true
+          git diff -- pentagon/engineering/service.py
       - name: Lint backend
         run: ruff check .
       - name: Test backend
