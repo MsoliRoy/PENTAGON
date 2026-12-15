@@ -60,6 +60,14 @@ Do not run production deploy without founder approval and provisioned secrets.
 
 ## Observability / operations (still required)
 
+- The API and advisory worker emit one JSON object per log line to stderr
+  (`timestamp`, `level`, `service`, `logger`, `message`, plus bounded request
+  fields such as `correlation_id`, `method`, `path`, `status_code` and
+  `duration_ms`). Query strings, request bodies and headers are not logged.
+- `PENTAGON_LOG_LEVEL` defaults to `INFO` (configured by the production overlay).
+- The API accepts a validated `X-Correlation-ID` (or generates one), returns it
+  on the response, and stores it on audit events as `correlation_id`. Use it to
+  join request logs and `/api/v1/audit/events` records during incident review.
 - Ship structured logs to an approved sink; alert on auth failures, 5xx, worker
   heartbeat loss, approval backlog, DB readiness failures.
 - Monitor `/health/live` and `/health/ready` (API) and `/api/health` (web).

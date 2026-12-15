@@ -97,6 +97,7 @@ export interface AuditEvent {
   event_type: string;
   resource_type: string;
   resource_id: string;
+  correlation_id: string | null;
   metadata: Record<string, unknown>;
   created_at: string;
 }

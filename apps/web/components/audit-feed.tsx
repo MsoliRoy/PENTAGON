@@ -60,7 +60,7 @@ export function AuditFeed() {
               <small>Actor {event.actor_user_id}</small>
             </div>
             <div className="audit-event-time">{new Date(event.created_at).toLocaleString()}</div>
-            <details className="audit-metadata"><summary>Details</summary><pre>{JSON.stringify(event.metadata, null, 2)}</pre></details>
+            <details className="audit-metadata"><summary>Details</summary><pre>{JSON.stringify({ correlation_id: event.correlation_id, ...event.metadata }, null, 2)}</pre></details>
           </article>
         ))}
       </div>
