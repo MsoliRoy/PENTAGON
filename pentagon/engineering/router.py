@@ -3,9 +3,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from pentagon.core.database import get_session
 from pentagon.core.request_context import RequestContext
-from pentagon.identity.dependencies import require_permission
 from pentagon.engineering.schemas import EngineeringMetricsRead
 from pentagon.engineering.service import get_engineering_metrics
+from pentagon.identity.dependencies import require_permission
 
 router = APIRouter(tags=["engineering intelligence"])
 
