@@ -11,6 +11,7 @@ const navigation: { label: string; href: string; icon: IconName; group: string }
   { label: "Overview", href: "/overview", icon: "grid", group: "COMMAND" },
   { label: "Objectives", href: "/objectives", icon: "target", group: "INTELLIGENCE" },
   { label: "Agent workforce", href: "/agents", icon: "bot", group: "INTELLIGENCE" },
+  { label: "Engineering Intelligence", href: "/engineering", icon: "activity", group: "INTELLIGENCE" },
   { label: "Approvals", href: "/approvals", icon: "shield-check", group: "GOVERNANCE" },
   { label: "Activity", href: "/activity", icon: "activity", group: "GOVERNANCE" },
   { label: "Integrations", href: "/integrations", icon: "plug", group: "ECOSYSTEM" },
