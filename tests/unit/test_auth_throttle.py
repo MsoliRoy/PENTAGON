@@ -13,22 +13,24 @@ from pentagon.identity.models import AuthLoginAttempt
 
 
 @pytest.mark.asyncio
-async def test_login_throttle_locks_after_configured_attempt_limit(db_session) -> None:
+async def test_login_throttle_locks_on_configured_attempt_limit(db_session) -> None:
     start = datetime(2026, 12, 12, 10, 0, tzinfo=UTC)
     email = "executive@example.test"
 
+    # Attempts 1..(N-1) are allowed.
     for attempt in range(MAX_LOGIN_ATTEMPTS - 1):
         result = await reserve_login_attempt(
             db_session,
             email,
             now=start + timedelta(seconds=attempt),
         )
-        assert result.allowed is True
+        assert result.allowed is True, attempt + 1
 
+    # The Nth unsuccessful attempt is denied and triggers lockout.
     locked = await reserve_login_attempt(
         db_session,
         email,
-        now=start + timedelta(seconds=MAX_LOGIN_ATTEMPTS),
+        now=start + timedelta(seconds=MAX_LOGIN_ATTEMPTS - 1),
     )
     assert locked.allowed is False
     assert 1 <= locked.retry_after_seconds <= int(LOGIN_LOCKOUT.total_seconds())

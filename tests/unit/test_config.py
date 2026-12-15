@@ -53,6 +53,7 @@ def test_production_configuration_accepts_separate_strong_credentials() -> None:
         ("webauthn_origin", "http://pentagon.example.com"),
         ("webauthn_origin", "https://unrelated.example.net"),
         ("require_mfa_for_sensitive_actions", False),
+        ("cors_allowed_origins", "http://localhost:3000"),
     ],
 )
 def test_production_configuration_rejects_unsafe_values(field: str, value: object) -> None:

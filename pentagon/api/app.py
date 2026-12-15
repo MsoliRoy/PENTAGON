@@ -1,5 +1,8 @@
+from uuid import uuid4
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from pentagon.core.config import settings
@@ -13,6 +16,8 @@ from pentagon.runtime.router import router as runtime_router
 from pentagon.work.agents_router import router as agents_router
 from pentagon.work.objectives_router import router as objectives_router
 
+_CORRELATION_HEADER = "X-Correlation-ID"
+
 
 def create_app() -> FastAPI:
     app = FastAPI(
@@ -21,6 +26,50 @@ def create_app() -> FastAPI:
         docs_url="/docs" if settings.environment != "production" else None,
         redoc_url="/redoc" if settings.environment != "production" else None,
     )
+
+    allowed_origins = settings.cors_origin_list
+    if allowed_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=allowed_origins,
+            allow_credentials=False,
+            allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=[
+                "Accept",
+                "Authorization",
+                "Content-Type",
+                "X-Correlation-ID",
+                "X-Organisation-ID",
+                "X-Workspace-ID",
+            ],
+            expose_headers=[_CORRELATION_HEADER, "Retry-After"],
+            max_age=600,
+        )
+
+    @app.middleware("http")
+    async def correlation_and_security_headers(request: Request, call_next):
+        incoming = (request.headers.get(_CORRELATION_HEADER) or "").strip()
+        correlation_id = incoming[:128] if incoming and incoming.isascii() else uuid4().hex
+        request.state.correlation_id = correlation_id
+        response = await call_next(request)
+        response.headers[_CORRELATION_HEADER] = correlation_id
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault(
+            "Permissions-Policy",
+            "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+        )
+        response.headers.setdefault("Cache-Control", "no-store")
+        if settings.environment.lower() == "production":
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
+            response.headers.setdefault(
+                "Content-Security-Policy",
+                "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            )
+        return response
 
     @app.exception_handler(RequestValidationError)
     async def request_validation_error_handler(
