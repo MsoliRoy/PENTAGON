@@ -8,7 +8,6 @@ import pentagon.runtime.budget_service as budget_service
 import pentagon.runtime.models as runtime_models
 import pentagon.work.models as work_models
 
-
 RUN_STATES = (
     "awaiting_approval", "queued", "claimed", "running",
     "succeeded", "failed", "cancelled",
@@ -185,12 +184,12 @@ async def get_engineering_metrics(
 
     agent_rows = (
         await session.execute(
-            select(work_models.work_models.Agent.id, work_models.work_models.Agent.name, work_models.work_models.Agent.status)
+            select(work_models.Agent.id, work_models.Agent.name, work_models.Agent.status)
             .where(
-                work_models.work_models.Agent.organisation_id == organisation_id,
-                work_models.work_models.Agent.workspace_id == workspace_id,
+                work_models.Agent.organisation_id == organisation_id,
+                work_models.Agent.workspace_id == workspace_id,
             )
-            .order_by(work_models.work_models.Agent.name)
+            .order_by(work_models.Agent.name)
         )
     ).all()
 
