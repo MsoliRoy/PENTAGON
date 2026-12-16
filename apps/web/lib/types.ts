@@ -94,6 +94,7 @@ export interface AuditEvent {
   organisation_id: string;
   workspace_id: string;
   actor_user_id: string;
+  actor_display_name: string | null;
   event_type: string;
   resource_type: string;
   resource_id: string;
