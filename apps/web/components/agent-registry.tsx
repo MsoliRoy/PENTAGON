@@ -116,7 +116,7 @@ export function AgentRegistry() {
       {canManage ? <form className="module-create-form" onSubmit={registerAgent}>
         <div className="module-form-heading"><div><span className="eyebrow">AGENT REGISTRATION</span><h2>Register a specialist</h2></div><span className="form-side-note">No execution privileges</span></div>
         <div className="form-fields agent-form-grid">
-          <label><span>Agent key</span><input value={agentKey} onChange={(event) => setAgentKey(event.target.value.toLowerCase().replace(/\s+/g, "-"))} placeholder="research-analyst" pattern="^[a-z][a-z0-9-]*$" minLength={3} maxLength={80} required /></label>
+          <label><span>Agent key</span><input value={agentKey} onChange={(event) => setAgentKey(event.target.value.toLowerCase().replace(/\s+/g, "-"))} placeholder="research-analyst" pattern="^[a-z][a-z0-9\-]*$" minLength={3} maxLength={80} required /></label>
           <label><span>Display name</span><input value={name} onChange={(event) => setName(event.target.value)} placeholder="Research Analyst" minLength={2} maxLength={160} required /></label>
           <label className="agent-field-wide"><span>Description</span><input value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Mandate and intended use" maxLength={10000} /></label>
           <label className="agent-field-wide"><span>Capabilities <small>Comma-separated</small></span><input value={capabilities} onChange={(event) => setCapabilities(event.target.value)} placeholder="research, synthesis" required /></label>

@@ -178,7 +178,7 @@ export function ApprovalCentre() {
         <form className="module-create-form" onSubmit={submitRequest}>
           <div className="module-form-heading"><div><span className="eyebrow">GOVERNED ACTION REQUEST</span><h2>Submit for authorisation</h2></div><span className="form-side-note">Policy required</span></div>
           <div className="form-fields request-form-grid">
-            <label><span>Action key</span><input value={requestActionKey} onChange={(event) => setRequestActionKey(event.target.value.toLowerCase().replace(/\s+/g, "."))} placeholder="external.message.send" pattern="^[a-z][a-z0-9_.-]*$" minLength={3} maxLength={120} required /></label>
+            <label><span>Action key</span><input value={requestActionKey} onChange={(event) => setRequestActionKey(event.target.value.toLowerCase().replace(/\s+/g, "."))} placeholder="external.message.send" pattern="^[a-z][a-z0-9_.\-]*$" minLength={3} maxLength={120} required /></label>
             <label><span>Resource type</span><input value={resourceType} onChange={(event) => setResourceType(event.target.value)} minLength={2} maxLength={80} required /></label>
             <label className="request-field-wide"><span>Request title</span><input value={requestTitle} onChange={(event) => setRequestTitle(event.target.value)} placeholder="Describe the proposed operation" minLength={3} maxLength={240} required /></label>
             <label className="request-field-wide"><span>Reason for the action</span><textarea value={requestReason} onChange={(event) => setRequestReason(event.target.value)} placeholder="Explain the business purpose and expected outcome" minLength={10} maxLength={4000} required /></label>
@@ -193,7 +193,7 @@ export function ApprovalCentre() {
         <form className="module-create-form" onSubmit={createRule}>
           <div className="module-form-heading"><div><span className="eyebrow">POLICY ADMINISTRATION</span><h2>Define an approval threshold</h2></div><span className="form-side-note">Owner authority</span></div>
           <div className="form-fields policy-form-grid">
-            <label><span>Action key</span><input value={actionKey} onChange={(event) => setActionKey(event.target.value.toLowerCase().replace(/\s+/g, "."))} placeholder="external.message.send" pattern="^[a-z][a-z0-9_.-]*$" minLength={3} maxLength={120} required /></label>
+            <label><span>Action key</span><input value={actionKey} onChange={(event) => setActionKey(event.target.value.toLowerCase().replace(/\s+/g, "."))} placeholder="external.message.send" pattern="^[a-z][a-z0-9_.\-]*$" minLength={3} maxLength={120} required /></label>
             <label><span>Risk level</span><select value={riskLevel} onChange={(event) => {
               const next = event.target.value as typeof riskLevel;
               setRiskLevel(next);
