@@ -263,7 +263,7 @@ export function ConsoleShell({ initialSession, initialContext = null, children }
 
       {mobileOpen ? <button className="mobile-scrim" onClick={() => setMobileOpen(false)} aria-label="Close navigation overlay" /> : null}
 
-      <div className="console-main">
+      <main className="console-main">
         <header className="topbar">
           <div className="topbar-left">
             <button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
@@ -325,7 +325,7 @@ export function ConsoleShell({ initialSession, initialContext = null, children }
           <span>PENTAGON <i /> PRIVATE EXECUTIVE ENVIRONMENT</span>
           <span>{activeContext ? `ROLE: ${activeContext.workspace_role.toUpperCase()}` : contextLoading ? "VERIFYING CONTEXT…" : "NO ACTIVE CONTEXT"}</span>
         </footer>
-      </div>
+      </main>
     </div>
   );
 }
