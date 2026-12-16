@@ -158,7 +158,11 @@ Replace it with real, founder-approved values. Never commit real values.
 
 3. Record a rotation schedule and owner for every secret (JWT, DB roles, GitHub
    App key, OXCART secret, worker token). Rotate on a fixed cadence and on any
-   suspected exposure.
+   suspected exposure. A helper is committed at `scripts/rotate-secrets.sh`:
+   ```bash
+   scripts/rotate-secrets.sh plan          # dry run
+   scripts/rotate-secrets.sh rotate-all    # JWT + DB roles
+   ```
 
 4. Create a separate set for each environment (dev / staging / production). Never
    share a credential across environments.
@@ -185,26 +189,18 @@ Replace it with real, founder-approved values. Never commit real values.
 1. Confirm the role split already enforced by migrations: runtime uses
    `pentagon_app`, migrations use `pentagon_migrator`, never `postgres`/superuser.
 
-2. Backups (compose-Postgres path) — nightly `pg_dump` to the backup target:
+2. Backups (compose-Postgres path) — use the committed helper
+   `scripts/backup.sh` (nightly `pg_dump`, retention, optional upload hook):
    ```bash
-   cat > /opt/pentagon/backup.sh <<'EOF'
-   #!/usr/bin/env bash
-   set -euo pipefail
-   STAMP=$(date -u +%Y%m%dT%H%M%SZ)
-   docker exec pentagon-db-1 pg_dump -U pentagon_migrator -d pentagon \
-     -Fc -f /tmp/pentagon-$STAMP.dump
-   # upload /tmp/pentagon-$STAMP.dump to the approved encrypted target
-   # then remove the local copy
-   EOF
-   chmod +x /opt/pentagon/backup.sh
+   PENTAGON_BACKUP_DIR=/opt/pentagon/backups scripts/backup.sh
    ```
-   Schedule with `cron` and confirm retention in the target (e.g. 30 daily, 12 monthly).
+   Schedule with `cron`. Point `PENTAGON_UPLOAD_HOOK` at a script that uploads to
+   the approved encrypted target.
 
 3. **Tested restore drill** (this is what actually closes the gate — a backup
-   you have not restored is not a backup):
+   you have not restored is not a backup), using `scripts/restore.sh`:
    ```bash
-   docker run --rm -v /tmp/restore-test:/tmp postgres:17-alpine \
-     pg_restore -U pentagon_migrator -d pentagon -h <fresh-host> /tmp/pentagon-<STAMP>.dump
+   scripts/restore.sh /opt/pentagon/backups/pentagon-<STAMP>.dump.gz --confirm-production
    ```
    Record the result (time, rows, errors) as evidence.
 
@@ -231,31 +227,26 @@ Replace it with real, founder-approved values. Never commit real values.
 ### Steps (Run on the host)
 
 1. PENTAGON already emits one JSON object per log line to stderr with
-   `correlation_id`, method, path, status and duration. Ship them to the sink
-   with a Docker logging driver or Promtail:
-   ```yaml
-   # compose snippet — monitoring stack
-   services:
-     loki: { image: grafana/loki:3.0.0, restart: unless-stopped }
-     promtail:
-       image: grafana/promtail:3.0.0
-       volumes:
-         - /var/lib/docker/containers:/var/lib/docker/containers:ro
-         - ./promtail.yml:/etc/promtail/config.yml:ro
-       command: -config.file=/etc/promtail/config.yml
-     prometheus: { image: prom/prometheus:v2.52.0, restart: unless-stopped }
-     grafana: { image: grafana/grafana:11.0.0, restart: unless-stopped }
+   `correlation_id`, method, path, status and duration. A committed stack ships
+   them to Loki (`compose.observability.yaml` + `infrastructure/observability/*`):
+   ```bash
+   docker compose -f compose.yaml -f compose.observability.yaml up -d
    ```
 
-2. Scrape the API's `/health/ready` and `/health/live` with a blackbox probe; use
-   `node_exporter` for host metrics.
+2. Scrape the API's `/health/ready` and `/health/live` with the bundled blackbox
+   probe; use `node_exporter` for host metrics.
 
-3. Define alerts (Prometheus rules or Grafana alerting) for:
-   - login failures/throttle lockouts (`401` rate on `/api/v1/auth/token`)
-   - `5xx` rate and `http_request_failed` logs
-   - worker heartbeat loss (`runtime` last heartbeat age)
-   - approval backlog age
-   - DB readiness failures
+3. Define alerts. Host/API rules are committed in
+   `infrastructure/observability/alerts.rules.yml`. Log-based alerts run in
+   Grafana (Loki datasource) with these LogQL queries:
+
+   - **5xx spike** — `sum(rate({service="pentagon-api"} |~ "http_request" | status_code=~"5.." [5m])) > 1`
+   - **Auth failures** — `sum(rate({service="pentagon-api"} |~ "auth" |~ "401|failed|Invalid" [5m])) > 1`
+   - **Worker heartbeat loss** — alert when no `heartbeat` log from
+     `{service="pentagon-executor"}` for N minutes.
+   - **Approval backlog** — a DB/audit probe for unresolved `approval.read`
+     records older than the TTL.
+   - **DB readiness failure** — the `blackbox-api-ready` probe already covers this.
 
 4. Write the on-call/runbook: escalation contacts, what each alert means, and the
    recovery step. Link it from the alert notification body.
@@ -276,8 +267,9 @@ Replace it with real, founder-approved values. Never commit real values.
 
 ### Steps (Run on the host)
 
-1. Caddy/nginx already terminates TLS. Add rate limiting and body limits in the
-   proxy (Caddy `rate_limit` or nginx `limit_req`).
+1. Caddy/nginx already terminates TLS. A committed Caddyfile is at
+   `infrastructure/edge/Caddyfile` (see `infrastructure/edge/README.md`); add
+   rate limiting and body limits there (Caddy `rate_limit` or nginx `limit_req`).
 
 2. Restrict forwarded headers: only forward `X-Forwarded-*` from the trusted
    proxy; the API only honours `trusted_proxy_cidrs` you configure.
@@ -301,9 +293,13 @@ Replace it with real, founder-approved values. Never commit real values.
 
 ### Steps (Run on the host / CI)
 
-1. Add CI steps to build, tag by git SHA, and push images to GHCR.
+1. A committed release workflow `.github/workflows/ci-release.yml` builds the API
+   and web images on version tags (or manual dispatch), pushes them to GHCR
+   tagged by SHA, generates an SPDX SBOM, keyless-signs with cosign (GitHub OIDC),
+   and fails on CRITICAL/HIGH Trivy findings. Enable it by setting
+   **Settings → Actions → General → Workflow permissions → Read and write**.
 
-2. Generate an SBOM and sign each image:
+2. Generate an SBOM and sign each image (handled by the workflow above):
    ```bash
    syft packages docker:ghcr.io/ORG/pentagon-api:SHA -o spdx-json > api.sbom.json
    cosign sign --key cosign.key ghcr.io/ORG/pentagon-api:SHA

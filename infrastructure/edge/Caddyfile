@@ -1,0 +1,46 @@
+# PENTAGON edge reverse proxy (Caddy).
+#
+# Terminates TLS and forwards to the internal compose services. Replace
+# YOUR-DOMAIN with the production domain. The `api` subdomain forwards directly
+# to the FastAPI service; the main domain serves the command centre.
+#
+# Run Caddy attached to the compose `application` network:
+#   docker run -d --name pentagon-edge --network pentagon_application \
+#     -p 80:80 -p 443:443 \
+#     -v $PWD/infrastructure/edge/Caddyfile:/etc/caddy/Caddyfile:ro \
+#     -v caddy_data:/data -v caddy_config:/config \
+#     caddy:2.8-alpine
+
+pentagon.YOUR-DOMAIN {
+	reverse_proxy pentagon-web:3000
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		-X-Powered-By
+	}
+
+	# Rate limiting requires the Caddy ratelimit module. Build Caddy with:
+	#   xcaddy build --with github.com/mholt/caddy-ratelimit
+	# then uncomment:
+	# rate_limit {
+	# 	zone dynamic {
+	# 		key {remote_host}
+	# 		events 60
+	# 		window 1m
+	# 	}
+	# }
+
+	encode gzip
+}
+
+api.pentagon.YOUR-DOMAIN {
+	reverse_proxy pentagon-api:8000
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+	}
+}

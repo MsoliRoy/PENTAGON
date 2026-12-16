@@ -1,0 +1,40 @@
+# Prometheus alert rules (host and API readiness).
+#
+# Log-based alerts (5xx rate, auth-failure throttle, worker heartbeat loss,
+# approval backlog) are evaluated from Loki in Grafana; see the queries in
+# docs/operations/PRODUCTION_IMPLEMENTATION_RUNBOOK.md (Phase 4).
+
+groups:
+  - name: pentagon-infrastructure
+    rules:
+      - alert: HostDown
+        expr: up{job="node"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PENTAGON host exporter is down ({{ $labels.instance }})"
+
+      - alert: ApiReadyDown
+        expr: probe_success{job="blackbox-api-ready"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PENTAGON API /health/ready is failing ({{ $labels.instance }})"
+
+      - alert: ApiLiveDown
+        expr: probe_success{job="blackbox-api-live"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "PENTAGON API /health/live is failing ({{ $labels.instance }})"
+
+      - alert: HighDiskUsage
+        expr: (1 - node_filesystem_avail_bytes{job="node",fstype!=""} / node_filesystem_size_bytes{job="node",fstype!=""}) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disk usage above 85% on {{ $labels.instance }} ({{ $labels.mountpoint }})"

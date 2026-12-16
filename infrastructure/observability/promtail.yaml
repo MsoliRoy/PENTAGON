@@ -1,0 +1,45 @@
+# Promtail: ship PENTAGON's JSON container logs to Loki.
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: docker
+    docker_sd_configs:
+      - host: unix:///var/run/docker.sock
+        refresh_interval: 5s
+    relabel_configs:
+      - source_labels: ["__meta_docker_container_name"]
+        regex: "/(.*)"
+        target_label: "container"
+      - source_labels: ["__meta_docker_container_label_com_docker_compose_service"]
+        regex: "(.*)"
+        target_label: "service"
+    pipeline_stages:
+      - docker: {}
+      # PENTAGON emits one JSON object per line (see pentagon/core/logging.py).
+      - json:
+          expressions:
+            timestamp: timestamp
+            level: level
+            service: service
+            logger: logger
+            message: message
+            correlation_id: correlation_id
+            method: method
+            path: path
+            status_code: status_code
+            duration_ms: duration_ms
+      - labels:
+          level:
+          service:
+          correlation_id:
+      - timestamp:
+          source: timestamp
+          format: RFC3339
