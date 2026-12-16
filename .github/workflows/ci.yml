@@ -70,7 +70,8 @@ jobs:
       - name: Validate Docker Compose configuration
         run: |
           docker compose config --quiet
-          docker compose -f compose.yaml -f compose.production.yaml config --quiet
+          WEBAUTHN_ORIGIN=https://example.test WEBAUTHN_RP_ID=example.test \
+            docker compose -f compose.yaml -f compose.production.yaml config --quiet
       - name: Build API image
         run: docker build --file apps/api/Dockerfile --tag pentagon-api:ci .
       - name: Build command centre image

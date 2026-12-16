@@ -16,5 +16,4 @@ PENTAGON_PHASE2_REMEDIATION_REPORT.md
 opencode.json
 docs
 tests
-simulation-poc/.venv
 apps/web/tsconfig.tsbuildinfo

@@ -1,7 +1,7 @@
 """Add request correlation ID to audit events.
 
 Revision ID: 0014_audit_correlation
-Revises: 0013_foresight_simulation
+Revises: 0013_integration_registry
 """
 
 import sqlalchemy as sa

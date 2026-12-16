@@ -40,6 +40,7 @@ async def make_context(db_session) -> RequestContext:
         workspace_id=workspace.id,
         organisation_role="owner",
         workspace_role="owner",
+        correlation_id="test-correlation-id",
         permissions=frozenset({"integration.read", "integration.manage"}),
     )
 

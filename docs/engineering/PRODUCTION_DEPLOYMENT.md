@@ -53,9 +53,9 @@ Do not run production deploy without founder approval and provisioned secrets.
 
 ## Workers / model providers
 
-- Worker profiles remain opt-in (`worker`, `simulation`).
-- Set `PENTAGON_WORKER_TOKEN` / `PENTAGON_SIMULATION_WORKER_TOKEN` only from
-  approved workspace-scoped credentials; never commit tokens.
+- The advisory worker profile remains opt-in (`worker`).
+- Set `PENTAGON_WORKER_TOKEN` only from an approved workspace-scoped credential;
+  never commit tokens.
 - Model endpoints must be trusted/private and approved before enablement.
 
 ## Observability / operations (still required)

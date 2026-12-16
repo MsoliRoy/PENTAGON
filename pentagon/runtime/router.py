@@ -92,7 +92,7 @@ async def get_worker_principal(
     token_hash = _token_hash(token)
     result = await session.execute(
         text(
-            "SELECT id, organisation_id, workspace_id, is_active, worker_kind "
+            "SELECT id, organisation_id, workspace_id, is_active "
             "FROM public.lookup_worker_credential(:token_hash)"
         ),
         {"token_hash": token_hash},
@@ -123,7 +123,6 @@ async def get_worker_principal(
         credential_id=row["id"],
         organisation_id=row["organisation_id"],
         workspace_id=row["workspace_id"],
-        worker_kind=row["worker_kind"],
     )
 
 
@@ -232,8 +231,6 @@ async def _get_owned_lease(
     )
     if run is None:
         raise HTTPException(status_code=404, detail="Run not found.")
-    if principal.worker_kind != "advisory":
-        raise HTTPException(status_code=403, detail="An advisory worker credential is required.")
     if (
         run.worker_credential_id != principal.credential_id
         or run.worker_instance_id != payload.worker_instance_id
@@ -265,7 +262,6 @@ async def create_worker_credential(
         created_by=context.user_id,
         name=payload.name.strip(),
         token_hash=_token_hash(token),
-        worker_kind="advisory",
         is_active=True,
     )
     session.add(credential)
@@ -286,7 +282,6 @@ async def create_worker_credential(
         last_used_at=credential.last_used_at,
         created_at=credential.created_at,
         token=token,
-        worker_kind=credential.worker_kind,
     )
     await session.commit()
     return response
@@ -304,7 +299,6 @@ async def list_worker_credentials(
                 .where(
                     WorkerCredential.organisation_id == context.organisation_id,
                     WorkerCredential.workspace_id == context.workspace_id,
-                    WorkerCredential.worker_kind == "advisory",
                 )
                 .order_by(WorkerCredential.created_at.desc())
             )
@@ -317,7 +311,6 @@ async def list_worker_credentials(
             is_active=item.is_active,
             last_used_at=item.last_used_at,
             created_at=item.created_at,
-            worker_kind=item.worker_kind,
         )
         for item in credentials
     ]
@@ -335,7 +328,6 @@ async def update_worker_credential(
             WorkerCredential.id == credential_id,
             WorkerCredential.organisation_id == context.organisation_id,
             WorkerCredential.workspace_id == context.workspace_id,
-            WorkerCredential.worker_kind == "advisory",
         )
     )
     if credential is None:
@@ -357,7 +349,6 @@ async def update_worker_credential(
         is_active=credential.is_active,
         last_used_at=credential.last_used_at,
         created_at=credential.created_at,
-        worker_kind=credential.worker_kind,
     )
     await session.commit()
     return response
@@ -700,8 +691,6 @@ async def claim_agent_run(
     principal: WorkerPrincipal = Depends(get_worker_principal),
     session: AsyncSession = Depends(get_session),
 ) -> WorkerClaimResponse:
-    if principal.worker_kind != "advisory":
-        raise HTTPException(status_code=403, detail="An advisory worker credential is required.")
     now = datetime.now(UTC)
     stale_runs = list(
         (
