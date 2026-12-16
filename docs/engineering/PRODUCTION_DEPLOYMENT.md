@@ -78,3 +78,14 @@ Do not run production deploy without founder approval and provisioned secrets.
 Production-ready status still requires: approved TLS/domain, provisioned secrets,
 backup/restore drill evidence, monitoring/alerting, worker/model validation (if
 enabled), dependency/image provenance policy, and independent security review.
+
+The full founder-input list is tracked in
+[docs/engineering/PRODUCTION_READINESS_REGISTER.md](PRODUCTION_READINESS_REGISTER.md).
+
+## Ecosystem integrations (governed read-only connectors)
+
+- The workspace integration registry is a planning catalogue; registering a system
+  does not open a connection. Read-only GitHub and OXCART connectors are
+  implemented but remain gated on service identity provisioning and staging
+  acceptance — see
+  [docs/integrations/PHASE_1_REGISTRY_AND_FIRST_CONNECTION_GATES.md](../integrations/PHASE_1_REGISTRY_AND_FIRST_CONNECTION_GATES.md).
