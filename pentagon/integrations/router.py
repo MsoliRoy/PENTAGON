@@ -157,8 +157,13 @@ async def register_integration(
 ) -> IntegrationRegistrationRead:
     try:
         connection = await register_integration_plan(session, context, payload.system_key)
+        registration = IntegrationRegistrationRead(
+            id=connection.id,
+            system_key=payload.system_key,
+            status=connection.status,
+            created_at=connection.created_at,
+        )
         await session.commit()
-        await session.refresh(connection)
     except IntegrationAlreadyRegistered:
         await session.rollback()
         raise HTTPException(
@@ -172,12 +177,7 @@ async def register_integration(
             detail="This system is already registered in this workspace.",
         ) from None
 
-    return IntegrationRegistrationRead(
-        id=connection.id,
-        system_key=payload.system_key,
-        status=connection.status,
-        created_at=connection.created_at,
-    )
+    return registration
 
 
 @router.get("/integrations/github/status", response_model=GitHubConnectionStatusRead)
