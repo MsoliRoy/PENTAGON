@@ -10,6 +10,22 @@ type AuthSession = {
   is_current: boolean;
 };
 
+function describeUserAgent(value: string | null): string {
+  if (!value) return "Unidentified browser or device";
+  let browser = "Browser";
+  if (/Edg\//.test(value)) browser = "Edge";
+  else if (/Firefox\//.test(value)) browser = "Firefox";
+  else if (/Chrome\//.test(value)) browser = "Chrome";
+  else if (/Safari\//.test(value)) browser = "Safari";
+  let platform = "Unknown platform";
+  if (/iPhone|iPad|iPod/.test(value)) platform = "iOS";
+  else if (/Android/.test(value)) platform = "Android";
+  else if (/Mac OS X|Macintosh/.test(value)) platform = "macOS";
+  else if (/Windows/.test(value)) platform = "Windows";
+  else if (/Linux/.test(value)) platform = "Linux";
+  return `${browser} on ${platform}`;
+}
+
 async function api<T>(path: string, method = "GET"): Promise<T> {
   const response = await fetch(path, { method, cache: "no-store" });
   const payload = (await response.json().catch(() => ({}))) as {
@@ -75,7 +91,7 @@ export function SessionManager() {
           <div className="passkey-row" key={item.id}>
             <div className="passkey-symbol">⌁</div>
             <div className="passkey-details">
-              <strong>{item.user_agent || "Unidentified browser or device"}</strong>
+              <strong>{describeUserAgent(item.user_agent)}</strong>
               <span>{item.is_current ? "This session" : "Other active session"}</span>
               <small>Created {new Date(item.created_at).toLocaleString()} · Expires {new Date(item.expires_at).toLocaleString()}</small>
             </div>

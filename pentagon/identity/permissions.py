@@ -36,8 +36,7 @@ WORKSPACE_SCOPED_PERMISSIONS: frozenset[str] = frozenset({
     "foresight.run.cancel",
     "foresight.worker.manage",
     "foresight.run.reconcile",
-    "memory.read",
-    "memory.write",
+    "integration.read",
     "integration.manage",
     "audit.read",
 })
@@ -53,7 +52,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
         "approval.read", "approval.request", "approval.decide", "approval.cancel", "policy.manage",
         "foresight.scenario.manage", "foresight.run.request", "foresight.run.read",
         "foresight.run.cancel", "foresight.worker.manage", "foresight.run.reconcile",
-        "memory.read", "memory.write", "integration.manage", "audit.read",
+        "integration.read", "integration.manage", "audit.read",
     }),
     "admin": frozenset({
         "organisation.read", "workspace.read", "workspace.manage",
@@ -62,17 +61,17 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
         "approval.read", "approval.request", "approval.decide", "approval.cancel",
         "foresight.scenario.manage", "foresight.run.request", "foresight.run.read",
         "foresight.run.cancel", "foresight.worker.manage",
-        "memory.read", "memory.write", "audit.read",
+        "integration.read", "integration.manage", "audit.read",
     }),
     "member": frozenset({
         "organisation.read", "workspace.read", "objective.read", "objective.create",
         "task.read", "agent.read", "agent.run.request", "agent.run.read", "agent.run.cancel",
         "foresight.run.request", "foresight.run.read", "foresight.run.cancel",
-        "approval.read", "approval.request", "approval.cancel", "memory.read",
+        "approval.read", "approval.request", "approval.cancel", "integration.read",
     }),
     "viewer": frozenset({
         "organisation.read", "workspace.read", "objective.read", "task.read",
-        "agent.read", "foresight.run.read", "approval.read", "audit.read",
+        "agent.read", "foresight.run.read", "approval.read", "integration.read", "audit.read",
     }),
 }
 

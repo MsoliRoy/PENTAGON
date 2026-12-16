@@ -45,6 +45,20 @@ def test_every_role_permission_has_exactly_one_authorisation_scope() -> None:
     assert unclassified == set()
 
 
+def test_unimplemented_memory_permissions_are_not_granted() -> None:
+    """D-11: do not advertise permissions for a memory subsystem that is not delivered."""
+    all_permissions = set().union(*ROLE_PERMISSIONS.values())
+    assert not {permission for permission in all_permissions if permission.startswith("memory.")}
+
+
+def test_integration_read_is_available_to_workspace_roles_and_write_is_restricted() -> None:
+    assert has_permission(permissions_for_scope("owner", "viewer"), "integration.read")
+    assert not has_permission(permissions_for_scope("owner", "viewer"), "integration.manage")
+    assert not has_permission(permissions_for_scope("owner", "member"), "integration.manage")
+    assert has_permission(permissions_for_scope("owner", "owner"), "integration.manage")
+    assert has_permission(permissions_for_scope("owner", "admin"), "integration.manage")
+
+
 def test_member_with_workspace_viewer_cannot_create_objectives() -> None:
     """D-02 regression: organisation member must not inherit viewer write access."""
     permissions = permissions_for_scope("member", "viewer")

@@ -9,7 +9,7 @@ role a principal holds.
   (`organisation.read`, `organisation.manage`). It is derived only from the
   organisation membership role.
 - **Workspace scope** grants authority inside one workspace (objectives, tasks,
-  agents, runs, approvals, policies, foresight, memory, integrations, audit). It
+  agents, runs, approvals, policies, foresight, integrations, audit). It
   is derived only from the workspace membership role.
 
 The effective permission set is the union of the two *disjoint scopes*:

@@ -94,6 +94,7 @@ export interface AuditEvent {
   organisation_id: string;
   workspace_id: string;
   actor_user_id: string;
+  actor_display_name: string | null;
   event_type: string;
   resource_type: string;
   resource_id: string;
@@ -203,4 +204,108 @@ export interface AgentRunEvent {
   event_type: string;
   metadata_json: Record<string, unknown>;
   created_at: string;
+}
+
+export type IntegrationStatus = "draft" | "active" | "disabled";
+export type IntegrationCategory =
+  | "engineering"
+  | "family_office"
+  | "source_control"
+  | "model_provider"
+  | "other";
+
+export interface IntegrationRecord {
+  id: string;
+  organisation_id: string;
+  workspace_id: string;
+  created_by: string;
+  name: string;
+  provider_key: string;
+  category: IntegrationCategory;
+  service_identity: string | null;
+  secret_reference: string | null;
+  notes: string;
+  status: IntegrationStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ScenarioType = "trade" | "tax-investment";
+export type SimulationStatus =
+  | "awaiting_approval"
+  | "queued"
+  | "claimed"
+  | "running"
+  | "cancelling"
+  | "reconciliation_required"
+  | "completed"
+  | "failed"
+  | "cancelled";
+
+export interface ForesightScenario {
+  id: string;
+  scenario_key: string;
+  title: string;
+  description: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ForesightScenarioVersion {
+  id: string;
+  scenario_id: string;
+  version: number;
+  scenario_type: ScenarioType;
+  specification: Record<string, unknown>;
+  specification_hash: string;
+  is_published: boolean;
+  created_at: string;
+}
+
+export interface SimulationRun {
+  id: string;
+  scenario_id: string;
+  scenario_version_id: string;
+  requested_by: string;
+  approval_request_id: string | null;
+  idempotency_key: string;
+  request_hash: string;
+  scenario_type: ScenarioType;
+  seed: number;
+  steps: number;
+  manifest: Record<string, unknown>;
+  manifest_hash: string;
+  status: SimulationStatus;
+  attempt_count: number;
+  max_attempts: number;
+  hard_deadline_at: string;
+  lease_generation: number;
+  lease_expires_at: string | null;
+  heartbeat_at: string | null;
+  cancel_requested_at: string | null;
+  last_error_code: string | null;
+  last_error_message: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SimulationRunEvent {
+  id: string;
+  attempt_generation: number;
+  sequence: number;
+  event_type: string;
+  payload: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface SimulationResult {
+  id: string;
+  accepted_attempt_generation: number;
+  manifest_hash: string;
+  result_hash: string;
+  result_payload: Record<string, unknown>;
+  accepted_at: string;
 }

@@ -219,6 +219,7 @@ async def test_mixed_role_boundaries_do_not_escalate_privilege() -> None:
                         "agent.read",
                         "foresight.run.read",
                         "approval.read",
+                        "integration.read",
                         "audit.read",
                     }, sorted(permissions)
                     read = await client.get("/api/v1/objectives", headers=headers)
@@ -236,6 +237,7 @@ async def test_mixed_role_boundaries_do_not_escalate_privilege() -> None:
                         "agent.read",
                         "foresight.run.read",
                         "approval.read",
+                        "integration.read",
                         "audit.read",
                     }, sorted(permissions)
                     read = await client.get("/api/v1/objectives", headers=headers)

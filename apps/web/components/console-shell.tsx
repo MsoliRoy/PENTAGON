@@ -10,6 +10,7 @@ import type { ActiveContext, Organisation, SessionPayload, Workspace } from "@/l
 const navigation: { label: string; href: string; icon: IconName; group: string }[] = [
   { label: "Overview", href: "/overview", icon: "grid", group: "COMMAND" },
   { label: "Objectives", href: "/objectives", icon: "target", group: "INTELLIGENCE" },
+  { label: "Foresight", href: "/foresight", icon: "sparkles", group: "INTELLIGENCE" },
   { label: "Agent workforce", href: "/agents", icon: "bot", group: "INTELLIGENCE" },
   { label: "Approvals", href: "/approvals", icon: "shield-check", group: "GOVERNANCE" },
   { label: "Activity", href: "/activity", icon: "activity", group: "GOVERNANCE" },
