@@ -3,6 +3,9 @@
 **Status:** DRAFT — code baseline reconciled; production launch blocked on the
 founder-provided inputs and approvals below.
 
+Step-by-step implementation procedures for every blocked item live in
+[`docs/operations/PRODUCTION_IMPLEMENTATION_RUNBOOK.md`](../operations/PRODUCTION_IMPLEMENTATION_RUNBOOK.md).
+
 This register lists every operational decision or input that must be supplied by
 the founder (or an authorised operator) before PENTAGON can be considered
 production-ready. It deliberately does not invent values. No item may be marked
