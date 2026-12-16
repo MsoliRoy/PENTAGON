@@ -75,15 +75,6 @@ async def sync_run_for_approval(
     *,
     actor_user_id: UUID | None,
 ) -> None:
-    if approval_request.action_key == "foresight.simulation.run":
-        from pentagon.foresight.service import sync_simulation_run_for_approval
-
-        await sync_simulation_run_for_approval(
-            session,
-            approval_request,
-            actor_user_id=actor_user_id,
-        )
-        return
     if approval_request.action_key != "agent.run.execute" or approval_request.resource_type != "agent_run":
         return
     run = await session.scalar(

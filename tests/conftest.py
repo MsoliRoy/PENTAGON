@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from pentagon.core.database import Base
 from pentagon.identity import models as identity_models  # noqa: F401
+from pentagon.integrations import models as integration_models  # noqa: F401
 
 
 @pytest_asyncio.fixture

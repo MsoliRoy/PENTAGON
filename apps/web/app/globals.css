@@ -776,3 +776,59 @@ button { color: inherit; }
   white-space: pre-wrap;
   user-select: all;
 }
+
+
+/* Executive Desk — guided outcome intake */
+.executive-intake-card { margin-bottom: 16px; }
+.executive-intake-intro {
+  max-width: 760px;
+  margin: 12px 0 0;
+  color: var(--text-soft);
+  font-size: 10px;
+  line-height: 1.7;
+}
+.executive-intake-form { margin-top: 4px; }
+.executive-intake-form .form-fields { align-items: stretch; }
+.executive-intake-form .form-fields label { flex-basis: 260px; }
+.executive-intake-form .executive-intake-description { flex-basis: 100%; }
+.executive-intake-form .form-fields button { align-self: flex-start; min-height: 38px; }
+.executive-intake-footnote {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 13px;
+  color: var(--muted);
+  font-size: 9px;
+}
+.executive-intake-footnote svg { color: var(--gold); }
+.executive-intake-success {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 13px 14px;
+  border: 1px solid rgba(126,180,154,.22);
+  border-radius: 9px;
+  background: rgba(126,180,154,.055);
+}
+.executive-intake-success-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  color: #9ac7ae;
+  background: rgba(126,180,154,.1);
+}
+.executive-intake-success > div { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
+.executive-intake-success strong { color: #dce9e1; font-size: 10px; }
+.executive-intake-success span:not(.executive-intake-success-icon) { color: var(--muted); font-size: 9px; }
+.executive-intake-readonly { margin-top: 17px; align-items: center; }
+.executive-intake-readonly .text-link { margin-top: 0; padding-top: 0; margin-left: auto; }
+@media (max-width: 680px) {
+  .executive-intake-success { align-items: flex-start; flex-wrap: wrap; }
+  .executive-intake-success .text-link { margin-left: 42px; margin-top: 0; }
+  .executive-intake-readonly { align-items: flex-start; flex-wrap: wrap; }
+  .executive-intake-readonly .text-link { margin-left: 29px; }
+}

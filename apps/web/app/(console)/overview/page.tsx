@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Icon } from "@/components/icon";
+import { ExecutiveIntake } from "@/components/executive-intake";
 import { getServerSession, getWorkspaceApiData } from "@/lib/server-api";
 import type { Agent, ApprovalRequest, AuditEvent, Objective } from "@/lib/types";
 
@@ -30,7 +31,7 @@ export default async function OverviewPage() {
     <div className="page-stack">
       <section className="hero-panel">
         <div className="hero-copy">
-          <span className="eyebrow">PERSONAL EXECUTIVE INTELLIGENCE</span>
+          <span className="eyebrow">EXECUTIVE DESK / MY DESK</span>
           <h1>Good to have you back,<br /><em>{firstName}.</em></h1>
           <p>Your command environment is ready. Review priorities, coordinate specialist intelligence and govern execution within your active workspace.</p>
           <div className="hero-footnote"><span className="hero-footnote-line" /> PRIVATE CONTEXT <b>•</b> VERIFIED WORKSPACE ACCESS</div>
@@ -42,6 +43,8 @@ export default async function OverviewPage() {
           <div className="orbit-caption">CENTRAL<br />INTELLIGENCE</div>
         </div>
       </section>
+
+      <ExecutiveIntake />
 
       <div className="section-heading">
         <div><span className="eyebrow">OPERATIONAL PULSE</span><h2>Workspace intelligence</h2></div>

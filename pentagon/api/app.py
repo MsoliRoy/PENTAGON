@@ -3,12 +3,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from pentagon.core.config import settings
-from pentagon.foresight.router import router as foresight_router
 from pentagon.governance.approval_router import router as approval_router
 from pentagon.governance.router import router as audit_router
 from pentagon.health.router import router as health_router
 from pentagon.identity.passkeys_router import router as passkeys_router
 from pentagon.identity.router import router as identity_router
+from pentagon.integrations.router import router as integrations_router
 from pentagon.runtime.router import router as runtime_router
 from pentagon.work.agents_router import router as agents_router
 from pentagon.work.objectives_router import router as objectives_router
@@ -46,6 +46,6 @@ def create_app() -> FastAPI:
     app.include_router(agents_router, prefix=settings.api_prefix)
     app.include_router(audit_router, prefix=settings.api_prefix)
     app.include_router(approval_router, prefix=settings.api_prefix)
+    app.include_router(integrations_router, prefix=settings.api_prefix)
     app.include_router(runtime_router, prefix=settings.api_prefix)
-    app.include_router(foresight_router, prefix=settings.api_prefix)
     return app

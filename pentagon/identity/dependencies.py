@@ -18,7 +18,11 @@ from pentagon.identity.models import (
     Workspace,
     WorkspaceMembership,
 )
-from pentagon.identity.permissions import has_permission, permissions_for_roles
+from pentagon.identity.permissions import (
+    PLATFORM_ADMIN_PERMISSIONS,
+    has_permission,
+    permissions_for_scope,
+)
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -122,16 +126,19 @@ async def resolve_request_context(
             {"workspace_id": str(workspace_id)},
         )
 
-    roles = {org_membership.role_key, workspace_membership.role_key}
+    permissions = permissions_for_scope(
+        organisation_role=org_membership.role_key,
+        workspace_role=workspace_membership.role_key,
+    )
     if current_user.is_platform_admin:
-        roles.add("platform_admin")
+        permissions = permissions | PLATFORM_ADMIN_PERMISSIONS
     return RequestContext(
         user_id=current_user.id,
         organisation_id=organisation_id,
         workspace_id=workspace_id,
         organisation_role=org_membership.role_key,
         workspace_role=workspace_membership.role_key,
-        permissions=permissions_for_roles(roles),
+        permissions=permissions,
     )
 
 
@@ -169,8 +176,6 @@ def require_permission(permission: str):
             "approval.decide",
             "policy.manage",
             "agent.run.worker_manage",
-            "foresight.worker.manage",
-            "foresight.run.reconcile",
         }
         if settings.require_mfa_for_sensitive_actions and permission in sensitive_permissions:
             session_id = getattr(request.state, "auth_session_id", None)
