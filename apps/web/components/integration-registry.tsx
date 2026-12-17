@@ -121,7 +121,7 @@ export function IntegrationRegistry() {
         <Icon name="lock" size={17} />
         <div>
           <strong>Registry metadata only</strong>
-          <span>PENTAGON records the approved boundary, scoped service identity and secret-manager reference. It does not execute outbound calls, probe health or store credential material in this release.</span>
+          <span>PENTAGON stores the approved boundary, scoped service identity and secret-manager reference. Separate read-only provider clients may retrieve allowlisted evidence only after the boundary is active; the registry never stores credential material or performs outbound calls itself.</span>
         </div>
       </div>
 
