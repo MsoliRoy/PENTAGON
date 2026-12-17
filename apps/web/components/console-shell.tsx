@@ -8,7 +8,7 @@ import { Icon, type IconName } from "@/components/icon";
 import type { ActiveContext, Organisation, SessionPayload, Workspace } from "@/lib/types";
 
 const navigation: { label: string; href: string; icon: IconName; group: string }[] = [
-  { label: "Overview", href: "/overview", icon: "grid", group: "COMMAND" },
+  { label: "My Desk", href: "/overview", icon: "grid", group: "COMMAND" },
   { label: "Objectives", href: "/objectives", icon: "target", group: "INTELLIGENCE" },
   { label: "Foresight", href: "/foresight", icon: "sparkles", group: "INTELLIGENCE" },
   { label: "Agent workforce", href: "/agents", icon: "bot", group: "INTELLIGENCE" },
