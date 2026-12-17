@@ -72,3 +72,9 @@ This connector is an evidence reader. It does not authorize mission execution, a
 ## PENTAGON role access
 
 The private GitHub status, pull-request and workflow-run endpoints require `integration.github.read`, assigned only to PENTAGON workspace owners and administrators. The generic `integration.read` permission for viewing the integration catalogue does not grant access to private repository evidence.
+
+## PENTAGON registry activation gate
+
+The API will not perform a GitHub read solely because server-side credentials exist. The selected PENTAGON workspace must also contain an active registry record with provider key `github-readonly`, a scoped service identity and a non-secret secret-manager reference. Provider reads additionally require the workspace-scoped `integration.github.read` permission. Generic `integration.read` is insufficient.
+
+The GitHub App installation token is requested for one allowlisted repository and one read-only permission set. The token response is checked for read-only permissions. No PAT, user OAuth token, write scope, source-file retrieval, issue/comment retrieval or webhook subscription is enabled.
