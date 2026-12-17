@@ -6,9 +6,11 @@ permission set. Tokens are memory-only and are never returned or persisted.
 
 from __future__ import annotations
 
+import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from json import JSONDecodeError
 from typing import Any
 
 import httpx
@@ -16,6 +18,8 @@ import jwt
 
 _API_ROOT = "https://api.github.com"
 _API_VERSION = "2022-11-28"
+_TOKEN_RESPONSE_LIMIT = 65_536
+_RESOURCE_RESPONSE_LIMIT = 1_048_576
 _REPOSITORY_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
 
@@ -35,7 +39,7 @@ class GitHubUpstreamUnavailable(GitHubIntegrationError):
 class GitHubAppConfig:
     app_id: str
     installation_id: str
-    private_key: str
+    private_key: str = field(repr=False, compare=False)
     allowed_repositories: frozenset[str]
     timeout_seconds: float = 10.0
 
@@ -83,7 +87,8 @@ class GitHubAppClient:
         permission: str,
     ) -> str:
         repository_name = repository.split("/", maxsplit=1)[1]
-        response = await client.post(
+        async with client.stream(
+            "POST",
             f"{_API_ROOT}/app/installations/{self.config.installation_id}/access_tokens",
             headers={
                 "Accept": "application/vnd.github+json",
@@ -94,20 +99,42 @@ class GitHubAppClient:
                 "repositories": [repository_name],
                 "permissions": {permission: "read"},
             },
-        )
-        payload = self._json_response(response, expected_status=201)
+        ) as response:
+            payload = await self._json_response(
+                response,
+                expected_status=201,
+                max_bytes=_TOKEN_RESPONSE_LIMIT,
+            )
         token = payload.get("token") if isinstance(payload, dict) else None
-        if not isinstance(token, str) or not token:
+        permissions = payload.get("permissions") if isinstance(payload, dict) else None
+        if (
+            not isinstance(token, str)
+            or not token
+            or not isinstance(permissions, dict)
+            or permissions.get(permission) != "read"
+            or any(value != "read" for value in permissions.values())
+            or set(permissions) - {"metadata", permission}
+        ):
             raise GitHubUpstreamUnavailable
         return token
 
     @staticmethod
-    def _json_response(response: httpx.Response, *, expected_status: int) -> Any:
+    async def _json_response(
+        response: httpx.Response,
+        *,
+        expected_status: int,
+        max_bytes: int,
+    ) -> Any:
         if response.status_code != expected_status:
             raise GitHubUpstreamUnavailable
+        body = bytearray()
+        async for chunk in response.aiter_bytes():
+            if len(body) + len(chunk) > max_bytes:
+                raise GitHubUpstreamUnavailable
+            body.extend(chunk)
         try:
-            return response.json()
-        except ValueError:
+            return json.loads(body)
+        except (JSONDecodeError, UnicodeDecodeError, TypeError):
             raise GitHubUpstreamUnavailable from None
 
     async def _get(
@@ -128,7 +155,8 @@ class GitHubAppClient:
                 follow_redirects=False,
             ) as client:
                 token = await self._installation_token(client, canonical, permission)
-                response = await client.get(
+                async with client.stream(
+                    "GET",
                     f"{_API_ROOT}/repos/{owner}/{name}/{path}",
                     headers={
                         "Accept": "application/vnd.github+json",
@@ -136,8 +164,12 @@ class GitHubAppClient:
                         "X-GitHub-Api-Version": _API_VERSION,
                     },
                     params=params,
-                )
-                return self._json_response(response, expected_status=200)
+                ) as response:
+                    return await self._json_response(
+                        response,
+                        expected_status=200,
+                        max_bytes=_RESOURCE_RESPONSE_LIMIT,
+                    )
         except GitHubIntegrationError:
             raise
         except httpx.HTTPError:
