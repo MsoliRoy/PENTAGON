@@ -189,6 +189,9 @@ def require_permission(permission: str):
             "agent.run.worker_manage",
             "foresight.worker.manage",
             "foresight.run.reconcile",
+            "integration.manage",
+            "integration.github.read",
+            "integration.oxcart.read",
         }
         if settings.require_mfa_for_sensitive_actions and permission in sensitive_permissions:
             session_id = getattr(request.state, "auth_session_id", None)
