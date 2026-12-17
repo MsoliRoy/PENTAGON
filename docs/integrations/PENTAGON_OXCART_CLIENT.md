@@ -80,3 +80,5 @@ The PENTAGON private OXCART status and evidence routes require `integration.oxca
 The API will not perform an OXCART read solely because environment credentials exist. The selected PENTAGON workspace must match the configured OXCART workspace UUID and contain an active registry record with provider key `oxcart-readonly`, a scoped service identity and a non-secret secret-manager reference. Provider reads additionally require the workspace-scoped `integration.oxcart.read` permission. Generic `integration.read` is insufficient.
 
 The API container receives the OXCART service credentials; the web container does not. Redirects and ambient proxy inheritance are disabled, response bodies are bounded, and only the documented overview/project/work-item evidence is returned. No write endpoint or arbitrary URL input is exposed.
+
+Production OXCART evidence reads and integration activation require recent passkey/MFA verification when production step-up enforcement is enabled, in addition to workspace RBAC and the active registry gate.
