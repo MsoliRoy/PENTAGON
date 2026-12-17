@@ -18,7 +18,7 @@ All queries are scoped by the verified organisation and workspace from the authe
 
 - Run success rate = succeeded / (succeeded + failed). Cancelled and non-terminal runs are excluded from the denominator.
 - Average run duration uses runs with both start and completion timestamps in the selected window.
-- Usage totals are worker-reported prompt and completion tokens. Coverage is usage events / succeeded runs, capped at 100%.
+- Usage totals are worker-reported prompt and completion tokens. Coverage is the distinct number of succeeded runs with a recorded usage event divided by succeeded runs in the reporting window. Usage events attached to failed or cancelled runs contribute to token totals but not successful-run telemetry coverage.
 - Average latency is the arithmetic mean of recorded model-usage event latency values.
 - Overdue tasks are currently due before request time and not completed or cancelled.
 - Completed in window uses the task's `updated_at` timestamp and current completed status; it is not a historical status-transition ledger.
