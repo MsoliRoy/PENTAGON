@@ -555,3 +555,32 @@ This architecture does not:
 ---
 
 **Release position:** This document is an approved design direction, not a claim that the integrations described above are already operational. Each connector, shared service, identity contract and AI capability must be implemented and accepted independently before it is represented in PENTAGON as active.
+
+
+## 17. Implementation status update — 17 December 2026
+
+The target boundaries above remain the governing design. The implementation position has advanced since the 12 December baseline; the following distinctions must be preserved.
+
+### PENTAGON
+
+- The coherent integration baseline now includes the Engineering Intelligence read-only module, General/GII architecture contracts and group-wide engineering operating policy.
+- The P0 hardening and metadata-only integration registry are consolidated in integration PR #21. Its current CI run is still in progress; do not describe it as merged or production-certified until that gate and independent security/database review are complete.
+- The registry records workspace planning metadata. It does not itself establish a live connection, grant credentials or enable agent tools.
+- Foresight and the integration registry UI/API are included in the P0 integration candidate. Mesa simulation remains part of the authoritative platform; the superseded aggregate branch that removed Mesa is not an acceptable integration source.
+
+### GitHub and OXCART connectors
+
+- A read-only GitHub App and OXCART client implementation has passed its source-branch CI, including backend tests, migration checks, frontend build, Compose validation and live-stack readiness.
+- That connector stack is not yet integrated into the authoritative PENTAGON line. Its old integration-registry migration revision is rejected because it conflicts with the existing Mesa and P0 migration sequence.
+- The selected connector clients must be ported onto the P0 registry and migration contract. Their existence on a feature branch does not mean credentials are provisioned or a live connection is enabled.
+- Until a source-system identity, allowlist, contract, tenant mapping and live acceptance test are verified, the connection state remains planned/configured—not connected.
+
+### Roy AI Platform and product systems
+
+- PENTAGON must continue to use the Roy AI Platform application boundary for inference. No direct provider/Ollama route is authorised by this architecture document.
+- A model/capability remains unavailable to PENTAGON until the Roy AI Platform has qualified it, enabled the PENTAGON application policy and passed the relevant data-class and quality gates.
+- EVA, ORBIT, HANAWI, Hedge Fund/Trading and USSD remain excluded from live data integration until their own source-side contracts, purpose, data permissions and security acceptance are proven.
+
+### Release interpretation
+
+A merged design document, a registered integration, a passing branch CI run and a successful staging request are different evidence states. None alone certifies the overall platform for production. Keep implementation, verification and release readiness separately reported.
