@@ -7,6 +7,10 @@ import type { AuditEvent } from "@/lib/types";
 
 type ApiError = { detail?: string; message?: string };
 
+function shortId(value: string): string {
+  return value.length > 12 ? `${value.slice(0, 8)}…${value.slice(-4)}` : value;
+}
+
 async function errorMessage(response: Response): Promise<string> {
   try {
     const body = (await response.json()) as ApiError;
@@ -56,11 +60,16 @@ export function AuditFeed() {
             <div className="audit-mark"><Icon name="activity" size={15} /></div>
             <div className="audit-event-copy">
               <strong>{event.event_type.replaceAll(".", " ")}</strong>
-              <span>{event.resource_type} · {event.resource_id}</span>
-              <small>Actor {event.actor_user_id}</small>
+              <span>{event.resource_type} · {shortId(event.resource_id)}</span>
+              <small>{event.actor_display_name ?? "Unknown actor"} · {shortId(event.actor_user_id)}</small>
             </div>
             <div className="audit-event-time">{new Date(event.created_at).toLocaleString()}</div>
-            <details className="audit-metadata"><summary>Details</summary><pre>{JSON.stringify(event.metadata, null, 2)}</pre></details>
+            <details className="audit-metadata"><summary>Details</summary><pre>{JSON.stringify({
+              correlation_id: event.correlation_id,
+              actor_user_id: event.actor_user_id,
+              resource_id: event.resource_id,
+              ...event.metadata,
+            }, null, 2)}</pre></details>
           </article>
         ))}
       </div>

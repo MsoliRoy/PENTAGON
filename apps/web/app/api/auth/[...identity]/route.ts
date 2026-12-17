@@ -144,14 +144,15 @@ async function forward(request: Request, context: RouteContext): Promise<NextRes
       }
     }
 
+    const correlationId = upstream.headers.get("x-correlation-id");
+    const retryAfter = upstream.headers.get("retry-after");
     const response = new NextResponse(await upstream.text(), {
       status: upstream.status,
       headers: {
         "Content-Type": upstream.headers.get("content-type") ?? "application/json",
         "Cache-Control": "no-store",
-        ...(upstream.headers.get("retry-after")
-          ? { "Retry-After": upstream.headers.get("retry-after") as string }
-          : {}),
+        ...(correlationId ? { "X-Correlation-ID": correlationId } : {}),
+        ...(retryAfter ? { "Retry-After": retryAfter } : {}),
       },
     });
     if (rotated) attachCookies(response, rotated);

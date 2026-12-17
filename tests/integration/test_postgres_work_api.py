@@ -171,7 +171,7 @@ async def test_postgres_objective_task_agent_and_audit_api() -> None:
 
             update_task = await client.patch(
                 f"/api/v1/tasks/{task['id']}",
-                headers=owner_headers,
+                headers={**owner_headers, "X-Correlation-ID": "corr-task-update"},
                 json={"status": "queued"},
             )
             assert update_task.status_code == 200
@@ -196,6 +196,10 @@ async def test_postgres_objective_task_agent_and_audit_api() -> None:
                 "task.created",
                 "task.updated",
             }
+            task_events = {event["event_type"]: event for event in audit.json()}
+            assert task_events["task.updated"]["correlation_id"] == "corr-task-update"
+            assert task_events["task.created"]["correlation_id"]
+            assert task_events["task.created"]["actor_display_name"] == "Workspace Owner"
 
             viewer_login = await client.post(
                 "/api/v1/auth/token",
@@ -224,11 +228,57 @@ async def test_postgres_objective_task_agent_and_audit_api() -> None:
                 },
             )
             assert denied_agent.status_code == 403
+            integration_response = await client.post(
+                "/api/v1/integrations",
+                headers=owner_headers,
+                json={
+                    "name": "GitHub read-only",
+                    "provider_key": "github-readonly",
+                    "category": "source_control",
+                    "service_identity": "svc:pentagon-github-readonly",
+                    "secret_reference": "vault://integrations/github-readonly",
+                    "notes": "Scoped read-only repository metadata boundary.",
+                },
+            )
+            assert integration_response.status_code == 201
+            integration = integration_response.json()
+            assert integration["status"] == "draft"
+            assert integration["secret_reference"] == "vault://integrations/github-readonly"
+            activate_integration = await client.patch(
+                f"/api/v1/integrations/{integration['id']}",
+                headers=owner_headers,
+                json={"status": "active"},
+            )
+            assert activate_integration.status_code == 200
+            assert activate_integration.json()["status"] == "active"
+            bad_activation = await client.patch(
+                f"/api/v1/integrations/{integration['id']}",
+                headers=owner_headers,
+                json={"service_identity": ""},
+            )
+            assert bad_activation.status_code == 409
+            viewer_integrations = await client.get("/api/v1/integrations", headers=viewer_headers)
+            assert viewer_integrations.status_code == 200
+            assert [item["id"] for item in viewer_integrations.json()] == [integration["id"]]
+            denied_integration = await client.post(
+                "/api/v1/integrations",
+                headers=viewer_headers,
+                json={
+                    "name": "Forbidden integration",
+                    "provider_key": "forbidden-integration",
+                },
+            )
+            assert denied_integration.status_code == 403
+
     finally:
         async with admin_engine.begin() as connection:
             await connection.execute(
                 text("DELETE FROM audit_events WHERE actor_user_id IN (:owner, :viewer)"),
                 {"owner": owner_id, "viewer": viewer_id},
+            )
+            await connection.execute(
+                text("DELETE FROM integration_records WHERE workspace_id = :workspace_id"),
+                {"workspace_id": workspace_id},
             )
             await connection.execute(
                 text("DELETE FROM tasks WHERE workspace_id = :workspace_id"),
