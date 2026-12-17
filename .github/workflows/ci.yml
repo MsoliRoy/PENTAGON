@@ -2,9 +2,19 @@ name: PENTAGON CI
 
 on:
   push:
-    branches: ["main", "feat/**"]
+    branches:
+      - "main"
+      - "feat/**"
+      - "feature/**"
+      - "fix/**"
+      - "integration/**"
+      - "chore/**"
+      - "architecture/**"
+      - "docs/**"
   pull_request:
-    branches: ["main"]
+    branches:
+      - "main"
+      - "integration/**"
 
 permissions:
   contents: read
@@ -34,6 +44,9 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://pentagon_app:test-app-password@localhost:5432/pentagon
       MIGRATION_DATABASE_URL: postgresql+asyncpg://pentagon_migrator:test-migrator-password@localhost:5432/pentagon
       PENTAGON_TEST_APP_DATABASE_URL: postgresql+asyncpg://pentagon_app:test-app-password@localhost:5432/pentagon
+      WEBAUTHN_ORIGIN: https://pentagon.example.test
+      WEBAUTHN_RP_ID: pentagon.example.test
+      CORS_ALLOWED_ORIGINS: https://pentagon.example.test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -104,6 +117,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Validate agent configuration JSON
+        run: node -e "for (const file of ['opencode.jsonc', '.claude/settings.json']) JSON.parse(require('node:fs').readFileSync(file, 'utf8'))"
       - name: Install frontend dependencies
         working-directory: apps/web
         run: npm install --no-audit --no-fund
