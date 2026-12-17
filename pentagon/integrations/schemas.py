@@ -15,7 +15,7 @@ IntegrationCategory = Literal[
 IntegrationStatus = Literal["draft", "active", "disabled"]
 
 _SECRET_REFERENCE_PATTERN = re.compile(
-    r"^[a-z][a-z0-9+.-]*://[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*$"
+    r"^(?:vault|aws-secretsmanager|gcp-secretmanager|azure-keyvault)://[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*$"
 )
 _SERVICE_IDENTITY_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@-]{1,159}$")
 
