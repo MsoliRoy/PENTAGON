@@ -46,3 +46,10 @@ A future connector must not be marked verified until it has:
 8. Integration tests against staging and an explicit security review before production enablement.
 
 The registry is a control-plane foundation only. These exit criteria remain mandatory.
+
+
+## Implementation status — 17 December 2026
+
+The metadata-only registry, workspace scoping and audit foundation are included in PENTAGON integration PR #21. Its CI is in progress and independent security/database review remains required before merge. This does not alter the live-connector exit criteria above.
+
+The GitHub App and OXCART read-only clients have passed their source-branch CI, but have not yet been ported onto the authoritative P0 registry/migration sequence. No live credentials are provisioned by this documentation change. Keep both integrations in planned/configured state until the connector increment is merged, source-side scopes are verified and a staging read is audited.
