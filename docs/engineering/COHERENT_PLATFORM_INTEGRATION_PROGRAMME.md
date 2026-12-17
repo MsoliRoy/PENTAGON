@@ -192,3 +192,62 @@ The programme is complete only when there is one tested, reviewable release cand
 - Preferred GitHub App implementation source: `integration/oxcart-readonly-client` stack, which also contains the GitHub App reader. Review found two hardening gaps: App private key appeared in dataclass repr, and upstream response bodies were not size-bounded. Both have been patched on that source branch with regression tests; CI run `50033614963` is in progress.
 - The connector stack's old `0013_integration_registry` migration is rejected. The coherent migration chain keeps Mesa at `0013_foresight_simulation`, audit correlation at `0014_audit_correlation`, and the integration registry at `0015_integration_registry` from the P0 hardening candidate.
 - Do not merge the 80-commit Executive Desk aggregate branch wholesale. Extract connector API/client increments and guided-intake UI separately after the authoritative registry and migration chain are integrated.
+
+
+## 18. Consolidation ledger — 17 December 2026
+
+### Integration line
+
+The authoritative integration line is `integration/coherent-platform-2026`. `main` has not been changed by this programme.
+
+| Increment | Pull request | Current position |
+|---|---:|---|
+| Engineering Intelligence | #15 | Merged into integration; corrected telemetry coverage and full CI passed |
+| Engineering operating standards | #19 | Merged into integration; CI passed; local OpenCode/Claude runtime smoke test remains an operator acceptance item |
+| General AI Cabinet + GII contracts | #20 | Merged into integration; documentation only |
+| P0 hardening + metadata registry + Foresight | #21 | Ready for review; reconciled directly onto integration; CI run #504 passed end-to-end; independent security/database review remains required |
+| Ecosystem architecture + Executive Desk blueprint | #22 | Ready for review; documentation-only stack on PR #21 |
+| GitHub App + OXCART read-only evidence | #23 | Ready for review; reconciled CI run #561 passed end-to-end, including image builds and live-stack health; no live credentials provisioned |
+| Executive Desk / My Desk guided intake | #24 | Ready for review; CI run #559 passed end-to-end, including image builds and live-stack health |
+
+### Superseded pull requests
+
+The following competing or stacked pull requests were closed after their unique material was preserved in the replacement increments:
+
+| Closed PR | Superseded by | Reason |
+|---:|---:|---|
+| #2 | #21 and #22 | Legacy aggregate included a conflicting integration-registry migration; architecture/product docs were extracted |
+| #4 and #5 | #23 | GitHub and OXCART clients ported onto the authoritative P0 registry and migration chain |
+| #6 | #24 | Executive Desk intake extracted from the 80-commit aggregate branch |
+| #12 and #13 | #20 | General Intelligence Index and Cabinet specs consolidated |
+| #14 and #18 | #19 | Duplicate/stacked engineering-standard changes consolidated |
+| #17 | #21 | Divergent P0 branch replaced by a single commit based directly on the coherent integration baseline |
+
+### Branch disposition
+
+- `feat/engineering-intelligence-v1`: implementation integrated through PR #15.
+- `chore/roy-engineering-standard-v1`: policy/config integrated through PR #19.
+- `feature/general-ai-cabinet` and `feature/general-intelligence-index`: documentation integrated through PR #20.
+- `fix/p0-production-hardening`: source candidate retained for reference; reconciled implementation is PR #21.
+- `architecture/roy-ai-ecosystem-blueprint`: documentation extracted into PR #22; old runtime/migration stack not retained.
+- `integration/github-app-readonly` and `integration/oxcart-readonly-client`: source clients reviewed and ported into PR #23; their old registry/migration layer is not retained.
+- `integration/oxcart-readonly-service-client-v1`: competing smaller client; superseded by the bounded client selected for PR #23.
+- `feature/executive-desk-guided-intake`: UI increment extracted into PR #24; 80-commit aggregate not merged.
+- `feat/integrations-first-production`: rejected for wholesale merge because it removes already integrated Mesa simulation components and collides with migration revision 0013.
+- `feat/phase-1-foundation`, `feat/simulation-runtime`, `feat/simulation-durable-run-control`, `feature/simulation-durable-run-control`, `integration/phase-1-registry` and `docs/simulation-foresight-architecture`: stale/superseded or no unique implementation delta against the authoritative baseline; retain as historical references until final release cleanup.
+
+No source branch has been deleted. Branch cleanup is deliberately deferred until replacement PRs are accepted and release evidence is complete.
+
+### Current release gates
+
+1. Independent security and database review of PR #21 before integration merge.
+2. Complete CI and code review for PR #23; verify source-side GitHub App scopes, OXCART tenant mapping, secret injection and audited staging reads before enabling credentials.
+3. Complete CI and review for PR #24; confirm objective creation remains the only side effect of guided intake.
+4. Retarget and merge the stacked documentation and feature increments only after their parent integration is accepted.
+5. Run full end-to-end acceptance, restore testing, infrastructure rate-limit/credential-stuffing controls, TLS/monitoring/secrets validation, isolated worker-runtime review and independent penetration testing before any production release.
+
+The programme is an integration candidate, not a production certification. Passing CI is necessary evidence, not sufficient release approval.
+
+### GitHub tenant binding update
+
+The selected GitHub App connector is now bound to one explicit PENTAGON workspace through `PENTAGON_GITHUB_WORKSPACE_ID`, in addition to its repository allowlist. Provider status, pull-request and workflow-run reads reject every other workspace. A global repository allowlist is not treated as a tenant boundary. Multi-workspace GitHub access requires a separately reviewed workspace-to-repository mapping design.
