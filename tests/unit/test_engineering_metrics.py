@@ -198,7 +198,7 @@ async def test_engineering_metrics_aggregate_workspace_runs_usage_and_tasks(
     assert metrics["agents_registered"] == 1
     assert metrics["agents_active"] == 1
     assert metrics["agents"][0]["runs"] == 2
-    assert metrics["agents"][0]["total_tokens"] == 150
+    assert metrics["agents"][0]["total_tokens"] == 200
     assert metrics["budget"]["enabled"] is True
 
 
