@@ -258,7 +258,7 @@ async def test_postgres_objective_task_agent_and_audit_api() -> None:
                 json={
                     "name": "OXCART incomplete boundary",
                     "provider_key": "oxcart-readonly",
-                    "category": "project_management",
+                    "category": "engineering",
                     "service_identity": "svc:pentagon-oxcart-readonly",
                 },
             )
