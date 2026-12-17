@@ -21,6 +21,7 @@ def test_integration_create_accepts_non_secret_uri_reference() -> None:
         "ghp_thislookslikearawtoken1234567890",
         "Bearer eyJhbGciOiJIUzI1NiJ9.payload.signature",
         "https://user:password@example.test/token",
+        "https://secrets.example.test/secret/path",
         "vault://integrations/",
     ],
 )
