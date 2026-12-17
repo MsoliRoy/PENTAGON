@@ -12,7 +12,7 @@ from pentagon.core.security import hash_password
 
 
 @pytest.mark.asyncio
-async def test_postgres_objective_task_agent_and_audit_api() -> None:
+async def test_postgres_objective_task_agent_and_audit_api(monkeypatch: pytest.MonkeyPatch) -> None:
     admin_url = os.getenv("MIGRATION_DATABASE_URL")
     if not admin_url:
         pytest.skip("Requires PostgreSQL migration connection.")
@@ -251,6 +251,35 @@ async def test_postgres_objective_task_agent_and_audit_api() -> None:
             )
             assert activate_integration.status_code == 200
             assert activate_integration.json()["status"] == "active"
+
+            incomplete_integration = await client.post(
+                "/api/v1/integrations",
+                headers=owner_headers,
+                json={
+                    "name": "OXCART incomplete boundary",
+                    "provider_key": "oxcart-readonly",
+                    "category": "engineering",
+                    "service_identity": "svc:pentagon-oxcart-readonly",
+                },
+            )
+            assert incomplete_integration.status_code == 201
+            denied_activation = await client.patch(
+                f"/api/v1/integrations/{incomplete_integration.json()['id']}",
+                headers=owner_headers,
+                json={"status": "active"},
+            )
+            assert denied_activation.status_code == 409
+            denied_unregistered_oxcart_read = await client.get(
+                "/api/v1/integrations/oxcart/evidence",
+                headers=owner_headers,
+            )
+            assert denied_unregistered_oxcart_read.status_code == 404
+            denied_viewer_provider_status = await client.get(
+                "/api/v1/integrations/github/status",
+                headers=viewer_headers,
+            )
+            assert denied_viewer_provider_status.status_code == 403
+
             bad_activation = await client.patch(
                 f"/api/v1/integrations/{integration['id']}",
                 headers=owner_headers,
@@ -259,7 +288,10 @@ async def test_postgres_objective_task_agent_and_audit_api() -> None:
             assert bad_activation.status_code == 409
             viewer_integrations = await client.get("/api/v1/integrations", headers=viewer_headers)
             assert viewer_integrations.status_code == 200
-            assert [item["id"] for item in viewer_integrations.json()] == [integration["id"]]
+            assert {item["id"] for item in viewer_integrations.json()} == {
+                integration["id"],
+                incomplete_integration.json()["id"],
+            }
             denied_integration = await client.post(
                 "/api/v1/integrations",
                 headers=viewer_headers,
@@ -269,6 +301,21 @@ async def test_postgres_objective_task_agent_and_audit_api() -> None:
                 },
             )
             assert denied_integration.status_code == 403
+
+            from pentagon.core.config import settings
+
+            monkeypatch.setattr(settings, "require_mfa_for_sensitive_actions", True)
+            owner_provider_status = await client.get(
+                "/api/v1/integrations/github/status",
+                headers=owner_headers,
+            )
+            assert owner_provider_status.status_code == 403
+            step_up_denied_deactivation = await client.patch(
+                f"/api/v1/integrations/{integration['id']}",
+                headers=owner_headers,
+                json={"status": "disabled"},
+            )
+            assert step_up_denied_deactivation.status_code == 403
 
     finally:
         async with admin_engine.begin() as connection:
