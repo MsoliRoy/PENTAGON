@@ -260,10 +260,11 @@ async def update_integration(
             raise HTTPException(status_code=422, detail=f"{field} cannot be null.")
     if changes.get("status", integration.status) == "active":
         service_identity = changes.get("service_identity", integration.service_identity)
-        if not service_identity:
+        secret_reference = changes.get("secret_reference", integration.secret_reference)
+        if not service_identity or not secret_reference:
             raise HTTPException(
                 status_code=409,
-                detail="Active integrations require a scoped service identity.",
+                detail="Active integrations require a scoped service identity and secret-manager reference.",
             )
 
     for field, value in changes.items():
