@@ -48,7 +48,7 @@ async def test_pull_request_read_mints_single_repo_read_only_token(
                 "repositories": ["PENTAGON"],
                 "permissions": {"pull_requests": "read"},
             }
-            return httpx.Response(201, json={"token": "short-lived-installation-token"})
+            return httpx.Response(201, json={"token": "short-lived-installation-token", "permissions": {"metadata": "read", "pull_requests": "read"}})
 
         assert request.method == "GET"
         assert request.url.path == "/repos/MsoliRoy/PENTAGON/pulls"
@@ -112,7 +112,7 @@ async def test_workflow_run_token_requests_actions_read_only(
                 "repositories": ["PENTAGON"],
                 "permissions": {"actions": "read"},
             }
-            return httpx.Response(201, json={"token": "actions-read-token"})
+            return httpx.Response(201, json={"token": "actions-read-token", "permissions": {"metadata": "read", "actions": "read"}})
         assert request.url.path == "/repos/MsoliRoy/PENTAGON/actions/runs"
         assert request.headers["authorization"] == "Bearer actions-read-token"
         return httpx.Response(
@@ -166,7 +166,7 @@ async def test_upstream_error_does_not_expose_github_response_body(
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.method == "POST":
-            return httpx.Response(201, json={"token": "short-lived-token"})
+            return httpx.Response(201, json={"token": "short-lived-token", "permissions": {"metadata": "read", "pull_requests": "read"}})
         return httpx.Response(403, json={"message": "secret diagnostic from GitHub"})
 
     client = GitHubAppClient(github_config, transport=httpx.MockTransport(handler))
@@ -187,3 +187,62 @@ async def test_ambiguous_repository_paths_are_rejected(
     client = GitHubAppClient(github_config)
     with pytest.raises(GitHubRepositoryNotAllowed):
         await client.list_pull_requests(repository)
+
+
+@pytest.mark.asyncio
+async def test_installation_token_with_write_permission_is_rejected(
+    github_config: GitHubAppConfig,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "pentagon.integrations.github_client.jwt.encode",
+        lambda claims, key, algorithm: "signed-app-jwt",
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            201,
+            json={
+                "token": "unexpected-token",
+                "permissions": {
+                    "metadata": "read",
+                    "pull_requests": "write",
+                },
+            },
+        )
+
+    client = GitHubAppClient(github_config, transport=httpx.MockTransport(handler))
+    with pytest.raises(GitHubUpstreamUnavailable):
+        await client.list_pull_requests("MsoliRoy/PENTAGON")
+
+
+@pytest.mark.asyncio
+async def test_oversized_github_response_is_rejected(
+    github_config: GitHubAppConfig,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "pentagon.integrations.github_client.jwt.encode",
+        lambda claims, key, algorithm: "signed-app-jwt",
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return httpx.Response(
+                201,
+                json={
+                    "token": "short-lived-token",
+                    "permissions": {"metadata": "read", "pull_requests": "read"},
+                },
+            )
+        return httpx.Response(200, content=b" " * 1_048_577)
+
+    client = GitHubAppClient(github_config, transport=httpx.MockTransport(handler))
+    with pytest.raises(GitHubUpstreamUnavailable):
+        await client.list_pull_requests("MsoliRoy/PENTAGON")
+
+
+def test_github_app_private_key_is_not_in_config_repr(
+    github_config: GitHubAppConfig,
+) -> None:
+    assert "test-private-key" not in repr(github_config)
