@@ -78,3 +78,5 @@ The private GitHub status, pull-request and workflow-run endpoints require `inte
 The API will not perform a GitHub read solely because server-side credentials exist. The selected PENTAGON workspace must also contain an active registry record with provider key `github-readonly`, a scoped service identity and a non-secret secret-manager reference. Provider reads additionally require the workspace-scoped `integration.github.read` permission. Generic `integration.read` is insufficient.
 
 The GitHub App installation token is requested for one allowlisted repository and one read-only permission set. The token response is checked for read-only permissions. No PAT, user OAuth token, write scope, source-file retrieval, issue/comment retrieval or webhook subscription is enabled.
+
+Production provider reads and integration activation are step-up actions: when production MFA enforcement is enabled, the authenticated session must carry a recent passkey/MFA verification. This is in addition to workspace RBAC and the active registry gate.
