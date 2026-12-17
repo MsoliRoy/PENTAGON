@@ -74,3 +74,9 @@ The implementation does not provision an OXCART service client, create secrets o
 ## PENTAGON role access
 
 The PENTAGON private OXCART status and evidence routes require `integration.oxcart.read`, assigned only to workspace owners and administrators. Members and viewers may see the generic integration catalogue but do not receive this provider-data permission. The API checks the permission server-side; hiding the panel in the UI is not the security control.
+
+## PENTAGON registry activation gate
+
+The API will not perform an OXCART read solely because environment credentials exist. The selected PENTAGON workspace must match the configured OXCART workspace UUID and contain an active registry record with provider key `oxcart-readonly`, a scoped service identity and a non-secret secret-manager reference. Provider reads additionally require the workspace-scoped `integration.oxcart.read` permission. Generic `integration.read` is insufficient.
+
+The API container receives the OXCART service credentials; the web container does not. Redirects and ambient proxy inheritance are disabled, response bodies are bounded, and only the documented overview/project/work-item evidence is returned. No write endpoint or arbitrary URL input is exposed.
