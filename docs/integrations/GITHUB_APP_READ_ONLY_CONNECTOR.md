@@ -80,3 +80,5 @@ The API will not perform a GitHub read solely because server-side credentials ex
 The GitHub App installation token is requested for one allowlisted repository and one read-only permission set. The token response is checked for read-only permissions. No PAT, user OAuth token, write scope, source-file retrieval, issue/comment retrieval or webhook subscription is enabled.
 
 Production provider reads and integration activation are step-up actions: when production MFA enforcement is enabled, the authenticated session must carry a recent passkey/MFA verification. This is in addition to workspace RBAC and the active registry gate.
+
+The registry's secret reference is governance metadata only; PENTAGON does not dereference it in this increment. The actual App private key must be injected into the API runtime by the approved deployment secret mechanism. No key is stored in the registry or web tier.
