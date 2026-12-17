@@ -56,6 +56,10 @@ def validate_migration_database_credentials(
         raise ValueError("Migration and runtime database credentials must be distinct least-privilege roles.")
 
 
+def _parse_csv(value: str) -> list[str]:
+    return [item.strip() for item in value.split(",") if item.strip()]
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -82,12 +86,23 @@ class Settings(BaseSettings):
     webauthn_rp_name: str = "PENTAGON"
     webauthn_origin: str = "http://localhost:3000"
     require_mfa_for_sensitive_actions: bool = False
+    cors_allowed_origins: str = ""
+    trusted_proxy_cidrs: str = ""
     max_output_tokens: int = Field(default=1024, ge=128, le=4096)
     default_monthly_token_budget: int = Field(default=1000000, ge=10000, le=1000000000)
 
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return _parse_csv(self.cors_allowed_origins)
+
+    @property
+    def trusted_proxy_cidr_list(self) -> list[str]:
+        return _parse_csv(self.trusted_proxy_cidrs)
+
     @model_validator(mode="after")
     def validate_runtime_configuration(self) -> "Settings":
-        if self.environment.lower() == "production":
+        environment = self.environment.lower().strip()
+        if environment == "production":
             secret = self.jwt_secret_key.get_secret_value()
             if not _is_production_secret(secret):
                 raise ValueError(
@@ -111,11 +126,12 @@ class Settings(BaseSettings):
                 self.environment,
             )
             origin = urllib.parse.urlsplit(self.webauthn_origin)
-            origin_host = origin.hostname or ""
+            origin_host = (origin.hostname or "").lower()
             rp_id = self.webauthn_rp_id.lower().strip(".")
             if (
                 origin.scheme != "https"
                 or not origin_host
+                or not rp_id
                 or not (origin_host == rp_id or origin_host.endswith("." + rp_id))
             ):
                 raise ValueError(
@@ -125,10 +141,18 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "Production must require recent MFA for sensitive governance actions."
                 )
+            cors_origins = self.cors_origin_list
+            if cors_origins:
+                for allowed in cors_origins:
+                    parsed = urllib.parse.urlsplit(allowed)
+                    if parsed.scheme != "https" or not parsed.hostname:
+                        raise ValueError(
+                            "Production CORS_ALLOWED_ORIGINS must contain explicit https:// origins."
+                        )
 
         if self.access_token_minutes < 5 or self.access_token_minutes > 120:
             raise ValueError("ACCESS_TOKEN_MINUTES must be between 5 and 120.")
-        if self.environment.lower() == "production" and self.access_token_minutes > 30:
+        if environment == "production" and self.access_token_minutes > 30:
             raise ValueError("Production access tokens must expire within 30 minutes.")
         if self.refresh_token_days < 1 or self.refresh_token_days > 90:
             raise ValueError("REFRESH_TOKEN_DAYS must be between 1 and 90.")

@@ -10,6 +10,7 @@ import type { ActiveContext, Organisation, SessionPayload, Workspace } from "@/l
 const navigation: { label: string; href: string; icon: IconName; group: string }[] = [
   { label: "Overview", href: "/overview", icon: "grid", group: "COMMAND" },
   { label: "Objectives", href: "/objectives", icon: "target", group: "INTELLIGENCE" },
+  { label: "Foresight", href: "/foresight", icon: "sparkles", group: "INTELLIGENCE" },
   { label: "Agent workforce", href: "/agents", icon: "bot", group: "INTELLIGENCE" },
   { label: "Engineering Intelligence", href: "/engineering", icon: "activity", group: "INTELLIGENCE" },
   { label: "Approvals", href: "/approvals", icon: "shield-check", group: "GOVERNANCE" },
@@ -20,18 +21,19 @@ const navigation: { label: string; href: string; icon: IconName; group: string }
 
 interface ConsoleShellProps {
   initialSession: SessionPayload;
+  initialContext?: ActiveContext | null;
   children: ReactNode;
 }
 
-export function ConsoleShell({ initialSession, children }: ConsoleShellProps) {
+export function ConsoleShell({ initialSession, initialContext = null, children }: ConsoleShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [organisationId, setOrganisationId] = useState("");
-  const [workspaceId, setWorkspaceId] = useState("");
+  const [organisationId, setOrganisationId] = useState(initialContext?.organisation_id ?? "");
+  const [workspaceId, setWorkspaceId] = useState(initialContext?.workspace_id ?? "");
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
-  const [activeContext, setActiveContext] = useState<ActiveContext | null>(null);
-  const [contextLoading, setContextLoading] = useState(true);
+  const [activeContext, setActiveContext] = useState<ActiveContext | null>(initialContext);
+  const [contextLoading, setContextLoading] = useState(!initialContext);
   const [contextError, setContextError] = useState("");
 
   const organisation = useMemo(
@@ -70,6 +72,25 @@ export function ConsoleShell({ initialSession, children }: ConsoleShellProps) {
     let cancelled = false;
 
     async function initialise() {
+      // If the server already resolved an authorised context, avoid the
+      // "No workspaces" flash and only refresh the workspace list.
+      if (initialContext) {
+        try {
+          const available = await fetchWorkspaces(initialContext.organisation_id);
+          if (!cancelled) {
+            setWorkspaces(available);
+            setContextError("");
+          }
+        } catch (error) {
+          if (!cancelled) {
+            setContextError(error instanceof Error ? error.message : "Workspace context could not be loaded.");
+          }
+        } finally {
+          if (!cancelled) setContextLoading(false);
+        }
+        return;
+      }
+
       setContextLoading(true);
       try {
         const savedResponse = await fetch("/api/context", { cache: "no-store" });
