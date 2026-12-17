@@ -117,6 +117,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Validate agent configuration JSON
+        run: node -e "for (const file of ['opencode.jsonc', '.claude/settings.json']) JSON.parse(require('node:fs').readFileSync(file, 'utf8'))"
       - name: Install frontend dependencies
         working-directory: apps/web
         run: npm install --no-audit --no-fund
