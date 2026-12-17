@@ -82,3 +82,5 @@ The API will not perform an OXCART read solely because environment credentials e
 The API container receives the OXCART service credentials; the web container does not. Redirects and ambient proxy inheritance are disabled, response bodies are bounded, and only the documented overview/project/work-item evidence is returned. No write endpoint or arbitrary URL input is exposed.
 
 Production OXCART evidence reads and integration activation require recent passkey/MFA verification when production step-up enforcement is enabled, in addition to workspace RBAC and the active registry gate.
+
+The registry's secret reference is governance metadata only; PENTAGON does not dereference it in this increment. The actual client secret must be injected into the API runtime by the approved deployment secret mechanism. No credential is stored in the registry or web tier.
