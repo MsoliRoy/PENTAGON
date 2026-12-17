@@ -72,7 +72,7 @@ async def _require_active_boundary(
 
 def _require_github_workspace(context: RequestContext) -> None:
     approved_workspace = settings.pentagon_github_workspace_id
-    if settings.pentagon_github_configured and context.workspace_id != approved_workspace:
+    if approved_workspace is not None and context.workspace_id != approved_workspace:
         # Do not disclose which workspace owns the configured GitHub App identity.
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found.")
 
@@ -364,6 +364,7 @@ async def list_github_workflow_runs(
     session: AsyncSession = Depends(get_session),
 ) -> GitHubWorkflowRunsRead:
     repository = f"{owner}/{repo}"
+    _require_github_workspace(context)
     await _require_active_boundary(session, context, "github-readonly")
     client = _github_client()
     try:
