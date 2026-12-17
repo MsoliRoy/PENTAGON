@@ -160,3 +160,35 @@ The programme is complete only when there is one tested, reviewable release cand
 - Diverged source branches are not merged wholesale; changes are replayed onto this integration line in bounded increments.
 - The aggregate integrations-first branch remains excluded because it removes already integrated Mesa simulation functionality and conflicts with the migration history.
 - `main` remains unchanged by this integration programme.
+
+
+### General / Cabinet specification package
+
+- Pull request: https://github.com/MsoliRoy/PENTAGON/pull/20
+- Scope: five documentation files covering Cabinet governance, the GII boundary, API/domain contract and implementation plans.
+- CI run: `50033250099` — **success** (backend and frontend, including Compose/image/readiness acceptance).
+- Status: ready for review; documentation only. No inference route, credentials or execution authority is activated.
+
+### Engineering standards package
+
+- Pull request: https://github.com/MsoliRoy/PENTAGON/pull/19
+- CI run: `50032724699` — **success** (including JSON configuration validation, backend/Mesa tests, production Compose validation, image builds and live-stack health).
+- Status: ready for review; runtime smoke tests in the installed OpenCode and Claude Code versions remain an operator acceptance item.
+- The original stacked standards PRs #14 and #18 were closed as superseded. Their source branch remains available.
+
+### Engineering Intelligence review
+
+- Existing PR: https://github.com/MsoliRoy/PENTAGON/pull/15
+- A metric-integrity defect was identified: usage events from failed runs could inflate a metric labelled successful-run telemetry coverage.
+- The service now counts distinct succeeded runs with usage telemetry; failed-run usage remains in token totals but not the coverage numerator.
+- Regression coverage was added. A stale downstream agent-token expectation caused the first CI run to fail; that assertion was corrected.
+- Fresh CI run: `50033322989` — frontend passed; backend tests, lint, migration and Mesa tests passed; image build/stack acceptance was still running at the last check.
+- PR remains draft until the fresh run completes and the feature is reconciled onto this integration line.
+
+### Connector source selection — review decision
+
+- Preferred OXCART implementation source: `integration/oxcart-readonly-client`. It has a request-scoped client, exact three-scope read-only token bundle, strict response schemas, bounded streaming responses, fixed origin validation, no redirects, disabled environment proxy inheritance, correlation IDs and one-workspace binding.
+- Alternative `integration/oxcart-readonly-service-client-v1` is a smaller, competing implementation. Do not merge both; retain it only as reference until the chosen client is integrated and accepted.
+- Preferred GitHub App implementation source: `integration/oxcart-readonly-client` stack, which also contains the GitHub App reader. Review found two hardening gaps: App private key appeared in dataclass repr, and upstream response bodies were not size-bounded. Both have been patched on that source branch with regression tests; CI run `50033614963` is in progress.
+- The connector stack's old `0013_integration_registry` migration is rejected. The coherent migration chain keeps Mesa at `0013_foresight_simulation`, audit correlation at `0014_audit_correlation`, and the integration registry at `0015_integration_registry` from the P0 hardening candidate.
+- Do not merge the 80-commit Executive Desk aggregate branch wholesale. Extract connector API/client increments and guided-intake UI separately after the authoritative registry and migration chain are integrated.
