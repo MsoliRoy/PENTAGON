@@ -82,3 +82,5 @@ The GitHub App installation token is requested for one allowlisted repository an
 Production provider reads and integration activation are step-up actions: when production MFA enforcement is enabled, the authenticated session must carry a recent passkey/MFA verification. This is in addition to workspace RBAC and the active registry gate.
 
 The registry's secret reference is governance metadata only; PENTAGON does not dereference it in this increment. The actual App private key must be injected into the API runtime by the approved deployment secret mechanism. No key is stored in the registry or web tier.
+
+The App installation and repository allowlist are bound to one explicit PENTAGON workspace UUID (`PENTAGON_GITHUB_WORKSPACE_ID`). The API rejects GitHub status, pull-request and workflow-run reads from every other workspace, even if that workspace creates its own registry entry. Multi-workspace sharing requires a separate reviewed mapping design; a global repository allowlist is not treated as a tenant boundary.
