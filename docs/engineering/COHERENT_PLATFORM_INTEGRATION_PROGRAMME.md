@@ -133,3 +133,30 @@ An increment is accepted only when all applicable evidence is attached:
 ## 7. Release rule
 
 The programme is complete only when there is one tested, reviewable release candidate whose code, migrations, workflows and documentation agree. Branch count is not a delivery metric. Preserve source branches as historical evidence until their unique changes are either integrated, explicitly rejected, or marked superseded.
+
+
+## Execution ledger — 17 December 2026
+
+### P0 hardening candidate
+
+- Pull request: https://github.com/MsoliRoy/PENTAGON/pull/17
+- Head: `e77064bfaa7cd5fdc8c2de9f9c17ac83d65597a6`
+- Status: ready for review; not merged.
+- CI run: `50030766902` — **success**.
+- Verified in CI: executable bootstrap script; pinned backend dependencies; restricted database role setup; Alembic upgrade; Ruff; backend tests; Mesa worker tests; development and production Compose validation; API, Mesa worker and web image builds; Compose startup; API readiness; command-centre health.
+- Remaining gate: independent security/database review and explicit integration acceptance before merge.
+
+### Engineering standards
+
+- Pull request: https://github.com/MsoliRoy/PENTAGON/pull/19
+- Branch: `integration/engineering-standards-2026`, created directly from this integration branch to avoid the stale/diverged history of the original source branch.
+- Scope: 15 policy, agent and tool-configuration files; no runtime product code.
+- CI run: `50032421094` — queued/in progress at the time of this ledger update.
+- Remaining gate: CI completion plus runtime validation of OpenCode/Claude permission precedence and specialist read-only boundaries.
+
+### Branch protection rules
+
+- No feature branch is merged solely because its CI is green.
+- Diverged source branches are not merged wholesale; changes are replayed onto this integration line in bounded increments.
+- The aggregate integrations-first branch remains excluded because it removes already integrated Mesa simulation functionality and conflicts with the migration history.
+- `main` remains unchanged by this integration programme.
