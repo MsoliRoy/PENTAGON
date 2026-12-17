@@ -87,9 +87,11 @@ def test_blank_github_app_environment_values_are_unconfigured() -> None:
         pentagon_github_installation_id="",
         pentagon_github_app_private_key="",
         pentagon_github_allowed_repositories="",
+        pentagon_github_workspace_id="",
     )
     assert settings.pentagon_github_configured is False
     assert settings.pentagon_github_repository_list == ()
+    assert settings.pentagon_github_workspace_id is None
 
 
 def test_github_allowlist_rejects_wildcards_and_malformed_values() -> None:
@@ -156,3 +158,21 @@ def test_production_oxcart_connection_requires_https_and_workspace_binding() -> 
 def test_oxcart_base_url_rejects_credentials_paths_and_non_http_schemes(url: str) -> None:
     with pytest.raises(ValidationError):
         Settings(_env_file=None, pentagon_oxcart_base_url=url)
+
+
+def test_github_app_configuration_requires_one_explicit_workspace() -> None:
+    credentials = {
+        "pentagon_github_app_id": "12345",
+        "pentagon_github_installation_id": "67890",
+        "pentagon_github_app_private_key": "test-private-key",
+        "pentagon_github_allowed_repositories": "MsoliRoy/PENTAGON",
+    }
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, **credentials)
+
+    settings = Settings(
+        _env_file=None,
+        **credentials,
+        pentagon_github_workspace_id="8d139db0-8256-4f52-9f16-0e8f3fb9bb17",
+    )
+    assert settings.pentagon_github_configured is True
