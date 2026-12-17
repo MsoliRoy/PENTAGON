@@ -144,6 +144,19 @@ async def test_engineering_metrics_aggregate_workspace_runs_usage_and_tasks(
         source="worker_reported",
         created_at=now,
     )
+    failed_usage = ModelUsageEvent(
+        organisation_id=organisation.id,
+        workspace_id=workspace.id,
+        run_id=failed_run.id,
+        agent_id=agent.id,
+        provider="local",
+        model="advisory-test",
+        prompt_tokens=25,
+        completion_tokens=25,
+        latency_ms=300,
+        source="worker_reported",
+        created_at=now,
+    )
     old_usage = ModelUsageEvent(
         organisation_id=organisation.id,
         workspace_id=workspace.id,
@@ -157,7 +170,7 @@ async def test_engineering_metrics_aggregate_workspace_runs_usage_and_tasks(
         source="worker_reported",
         created_at=now - timedelta(days=9),
     )
-    db_session.add_all([usage, old_usage])
+    db_session.add_all([usage, failed_usage, old_usage])
     await db_session.flush()
 
     metrics = await get_engineering_metrics(
@@ -172,10 +185,11 @@ async def test_engineering_metrics_aggregate_workspace_runs_usage_and_tasks(
     assert metrics["runs"]["succeeded"] == 1
     assert metrics["runs"]["failed"] == 1
     assert metrics["runs"]["success_rate_pct"] == 50.0
-    assert metrics["usage"]["events"] == 1
-    assert metrics["usage"]["prompt_tokens"] == 100
-    assert metrics["usage"]["completion_tokens"] == 50
-    assert metrics["usage"]["total_tokens"] == 150
+    assert metrics["usage"]["events"] == 2
+    assert metrics["usage"]["prompt_tokens"] == 125
+    assert metrics["usage"]["completion_tokens"] == 75
+    assert metrics["usage"]["total_tokens"] == 200
+    # Failed-run telemetry contributes to usage totals, not successful-run coverage.
     assert metrics["usage"]["telemetry_coverage_pct"] == 100.0
     assert metrics["usage"]["monetary_cost_status"] == "not_calculated_in_pentagon"
     assert metrics["tasks"]["blocked"] == 1
