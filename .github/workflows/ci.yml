@@ -44,6 +44,9 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://pentagon_app:test-app-password@localhost:5432/pentagon
       MIGRATION_DATABASE_URL: postgresql+asyncpg://pentagon_migrator:test-migrator-password@localhost:5432/pentagon
       PENTAGON_TEST_APP_DATABASE_URL: postgresql+asyncpg://pentagon_app:test-app-password@localhost:5432/pentagon
+      WEBAUTHN_ORIGIN: https://pentagon.example.test
+      WEBAUTHN_RP_ID: pentagon.example.test
+      CORS_ALLOWED_ORIGINS: https://pentagon.example.test
     steps:
       - uses: actions/checkout@v4
       - name: Verify database bootstrap scripts are executable
