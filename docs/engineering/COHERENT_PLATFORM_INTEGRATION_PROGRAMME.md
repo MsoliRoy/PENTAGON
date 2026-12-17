@@ -207,8 +207,8 @@ The authoritative integration line is `integration/coherent-platform-2026`. `mai
 | General AI Cabinet + GII contracts | #20 | Merged into integration; documentation only |
 | P0 hardening + metadata registry + Foresight | #21 | Ready for review; reconciled directly onto integration; CI run #504 passed end-to-end; independent security/database review remains required |
 | Ecosystem architecture + Executive Desk blueprint | #22 | Ready for review; documentation-only stack on PR #21 |
-| GitHub App + OXCART read-only evidence | #23 | Draft; full reconciled CI run #561 in progress; backend lint/tests/migrations/Mesa/Compose validation and frontend build passed; image/stack acceptance pending |
-| Executive Desk / My Desk guided intake | #24 | Draft; CI run #559 in progress; backend tests/migrations/Mesa/Compose validation and frontend build passed; image/stack acceptance pending |
+| GitHub App + OXCART read-only evidence | #23 | Ready for review; reconciled CI run #561 passed end-to-end, including image builds and live-stack health; no live credentials provisioned |
+| Executive Desk / My Desk guided intake | #24 | Ready for review; CI run #559 passed end-to-end, including image builds and live-stack health |
 
 ### Superseded pull requests
 
