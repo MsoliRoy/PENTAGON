@@ -291,7 +291,9 @@ async def get_github_connection_status(
     return GitHubConnectionStatusRead(
         state="credentials_configured" if configured and boundary_active else "not_configured",
         repositories=(
-            list(settings.pentagon_github_repository_list) if configured else []
+            list(settings.pentagon_github_repository_list)
+            if configured and boundary_active
+            else []
         ),
         note=(
             "Server-side GitHub App credentials and a repository allowlist are present. "
@@ -352,6 +354,7 @@ async def list_github_workflow_runs(
     session: AsyncSession = Depends(get_session),
 ) -> GitHubWorkflowRunsRead:
     repository = f"{owner}/{repo}"
+    await _require_active_boundary(session, context, "github-readonly")
     client = _github_client()
     try:
         items = await client.list_workflow_runs(repository, per_page=per_page)
