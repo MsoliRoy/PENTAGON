@@ -341,6 +341,7 @@ def test_oxcart_workspace_access_is_bound_to_the_configured_workspace(monkeypatc
         organisation_role="owner",
         workspace_role="owner",
         permissions=frozenset({"integration.read"}),
+        correlation_id="test-oxcart-correlation",
     )
     _require_oxcart_workspace(context)
 
