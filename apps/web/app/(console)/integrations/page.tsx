@@ -1,4 +1,5 @@
 import { IntegrationRegistry } from "@/components/integration-registry";
+import { ProviderEvidencePanel } from "@/components/provider-evidence-panel";
 
 export const metadata = { title: "Integrations" };
 
@@ -13,6 +14,7 @@ export default function IntegrationsPage() {
         </div>
         <span className="status-badge status-warning">Registry baseline</span>
       </div>
+      <ProviderEvidencePanel />
       <IntegrationRegistry />
     </div>
   );
