@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from pentagon.core.config import settings
+from pentagon.engineering.router import router as engineering_router
 from pentagon.core.logging import correlation_id_var
 from pentagon.foresight.router import router as foresight_router
 from pentagon.governance.approval_router import router as approval_router
