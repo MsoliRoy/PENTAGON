@@ -50,10 +50,10 @@ def test_production_configuration_accepts_separate_strong_credentials() -> None:
             "postgresql+asyncpg://pentagon_app:strong-password-1234567890123456789012345678@localhost:5432/pentagon",
         ),
         ("access_token_minutes", 60),
+        ("cors_allowed_origins", "http://localhost:3000"),
         ("webauthn_origin", "http://pentagon.example.com"),
         ("webauthn_origin", "https://unrelated.example.net"),
         ("require_mfa_for_sensitive_actions", False),
-        ("cors_allowed_origins", "http://localhost:3000"),
     ],
 )
 def test_production_configuration_rejects_unsafe_values(field: str, value: object) -> None:
@@ -78,3 +78,81 @@ def test_production_requires_distinct_migration_role_and_password() -> None:
 def test_development_keeps_local_defaults() -> None:
     settings = Settings(_env_file=None, environment="development")
     assert settings.environment == "development"
+
+
+def test_blank_github_app_environment_values_are_unconfigured() -> None:
+    settings = Settings(
+        _env_file=None,
+        pentagon_github_app_id="",
+        pentagon_github_installation_id="",
+        pentagon_github_app_private_key="",
+        pentagon_github_allowed_repositories="",
+    )
+    assert settings.pentagon_github_configured is False
+    assert settings.pentagon_github_repository_list == ()
+
+
+def test_github_allowlist_rejects_wildcards_and_malformed_values() -> None:
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, pentagon_github_allowed_repositories="*")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, pentagon_github_allowed_repositories="PENTAGON")
+
+
+def test_production_rejects_partial_github_app_configuration() -> None:
+    with pytest.raises(ValidationError):
+        _production_settings(pentagon_github_app_id="12345")
+
+
+def test_blank_oxcart_environment_values_are_unconfigured() -> None:
+    settings = Settings(
+        _env_file=None,
+        pentagon_oxcart_base_url="",
+        pentagon_oxcart_client_id="",
+        pentagon_oxcart_client_secret="",
+        pentagon_oxcart_workspace_id="",
+    )
+    assert settings.pentagon_oxcart_configured is False
+    assert settings.pentagon_oxcart_workspace_id is None
+
+
+def test_oxcart_connection_requires_all_four_server_side_values() -> None:
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            pentagon_oxcart_base_url="https://oxcart.example.com",
+            pentagon_oxcart_client_id="oxc_" + "c" * 24,
+        )
+
+
+def test_production_oxcart_connection_requires_https_and_workspace_binding() -> None:
+    common = {
+        "pentagon_oxcart_client_id": "oxc_" + "c" * 24,
+        "pentagon_oxcart_client_secret": SecretStr("oxcart_cs_" + "s" * 64),
+        "pentagon_oxcart_workspace_id": "8d139db0-8256-4f52-9f16-0e8f3fb9bb17",
+    }
+    settings = _production_settings(
+        pentagon_oxcart_base_url="https://oxcart.example.com",
+        **common,
+    )
+    assert settings.pentagon_oxcart_configured is True
+
+    with pytest.raises(ValidationError):
+        _production_settings(
+            pentagon_oxcart_base_url="http://oxcart.example.com",
+            **common,
+        )
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://user:password@oxcart.example.com",
+        "https://oxcart.example.com/api/v1",
+        "https://oxcart.example.com/?token=unsafe",
+        "file:///etc/passwd",
+    ],
+)
+def test_oxcart_base_url_rejects_credentials_paths_and_non_http_schemes(url: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, pentagon_oxcart_base_url=url)
