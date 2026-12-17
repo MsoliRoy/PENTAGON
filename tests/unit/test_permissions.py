@@ -117,3 +117,22 @@ def test_unknown_roles_fail_closed_in_scoped_resolution() -> None:
         ROLE_PERMISSIONS["owner"] & ORGANISATION_SCOPED_PERMISSIONS
     )
     assert permissions_for_scope("unexpected-role", "unexpected-role") == frozenset()
+
+
+def test_private_provider_evidence_requires_workspace_owner_or_admin() -> None:
+    for workspace_role in ("owner", "admin"):
+        permissions = permissions_for_scope("member", workspace_role)
+        assert has_permission(permissions, "integration.github.read")
+        assert has_permission(permissions, "integration.oxcart.read")
+
+    for workspace_role in ("member", "viewer"):
+        permissions = permissions_for_scope("owner", workspace_role)
+        assert not has_permission(permissions, "integration.github.read")
+        assert not has_permission(permissions, "integration.oxcart.read")
+
+
+def test_generic_registry_read_does_not_grant_provider_evidence() -> None:
+    permissions = permissions_for_scope("owner", "viewer")
+    assert has_permission(permissions, "integration.read")
+    assert not has_permission(permissions, "integration.github.read")
+    assert not has_permission(permissions, "integration.oxcart.read")
