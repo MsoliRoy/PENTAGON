@@ -90,6 +90,19 @@ async def get_engineering_metrics(
     completion_tokens = int(total_row[2] or 0)
     average_latency = round(float(total_row[3]), 1) if total_row[3] is not None else None
 
+    succeeded_runs_with_usage = await session.scalar(
+        select(func.count(func.distinct(runtime_models.ModelUsageEvent.run_id)))
+        .join(
+            runtime_models.AgentRun,
+            runtime_models.AgentRun.id == runtime_models.ModelUsageEvent.run_id,
+        )
+        .where(
+            *usage_scope,
+            *run_scope,
+            runtime_models.AgentRun.status == "succeeded",
+        )
+    )
+
     model_rows = await session.execute(
         select(
             runtime_models.ModelUsageEvent.provider,
@@ -261,7 +274,7 @@ async def get_engineering_metrics(
             "completion_tokens": completion_tokens,
             "total_tokens": prompt_tokens + completion_tokens,
             "average_latency_ms": average_latency,
-            "telemetry_coverage_pct": _percentage(usage_events, run_counts["succeeded"]),
+            "telemetry_coverage_pct": _percentage(int(succeeded_runs_with_usage or 0), run_counts["succeeded"]),
             "sources": sources,
             "by_provider_model": by_provider_model,
             "daily": daily,
