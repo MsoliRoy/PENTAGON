@@ -247,3 +247,7 @@ No source branch has been deleted. Branch cleanup is deliberately deferred until
 5. Run full end-to-end acceptance, restore testing, infrastructure rate-limit/credential-stuffing controls, TLS/monitoring/secrets validation, isolated worker-runtime review and independent penetration testing before any production release.
 
 The programme is an integration candidate, not a production certification. Passing CI is necessary evidence, not sufficient release approval.
+
+### GitHub tenant binding update
+
+The selected GitHub App connector is now bound to one explicit PENTAGON workspace through `PENTAGON_GITHUB_WORKSPACE_ID`, in addition to its repository allowlist. Provider status, pull-request and workflow-run reads reject every other workspace. A global repository allowlist is not treated as a tenant boundary. Multi-workspace GitHub access requires a separately reviewed workspace-to-repository mapping design.
