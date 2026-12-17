@@ -12,7 +12,7 @@ from pentagon.core.security import hash_password
 
 
 @pytest.mark.asyncio
-async def test_postgres_objective_task_agent_and_audit_api() -> None:
+async def test_postgres_objective_task_agent_and_audit_api(monkeypatch: pytest.MonkeyPatch) -> None:
     admin_url = os.getenv("MIGRATION_DATABASE_URL")
     if not admin_url:
         pytest.skip("Requires PostgreSQL migration connection.")
@@ -301,6 +301,21 @@ async def test_postgres_objective_task_agent_and_audit_api() -> None:
                 },
             )
             assert denied_integration.status_code == 403
+
+            from pentagon.core.config import settings
+
+            monkeypatch.setattr(settings, "require_mfa_for_sensitive_actions", True)
+            owner_provider_status = await client.get(
+                "/api/v1/integrations/github/status",
+                headers=owner_headers,
+            )
+            assert owner_provider_status.status_code == 403
+            step_up_denied_deactivation = await client.patch(
+                f"/api/v1/integrations/{integration['id']}",
+                headers=owner_headers,
+                json={"status": "disabled"},
+            )
+            assert step_up_denied_deactivation.status_code == 403
 
     finally:
         async with admin_engine.begin() as connection:
