@@ -139,5 +139,6 @@ def create_app() -> FastAPI:
     app.include_router(approval_router, prefix=settings.api_prefix)
     app.include_router(integrations_router, prefix=settings.api_prefix)
     app.include_router(runtime_router, prefix=settings.api_prefix)
+    app.include_router(engineering_router, prefix=settings.api_prefix)
     app.include_router(foresight_router, prefix=settings.api_prefix)
     return app
