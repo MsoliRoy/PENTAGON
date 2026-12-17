@@ -251,6 +251,35 @@ async def test_postgres_objective_task_agent_and_audit_api() -> None:
             )
             assert activate_integration.status_code == 200
             assert activate_integration.json()["status"] == "active"
+
+            incomplete_integration = await client.post(
+                "/api/v1/integrations",
+                headers=owner_headers,
+                json={
+                    "name": "OXCART incomplete boundary",
+                    "provider_key": "oxcart-readonly",
+                    "category": "project_management",
+                    "service_identity": "svc:pentagon-oxcart-readonly",
+                },
+            )
+            assert incomplete_integration.status_code == 201
+            denied_activation = await client.patch(
+                f"/api/v1/integrations/{incomplete_integration.json()['id']}",
+                headers=owner_headers,
+                json={"status": "active"},
+            )
+            assert denied_activation.status_code == 409
+            denied_unregistered_oxcart_read = await client.get(
+                "/api/v1/integrations/oxcart/evidence",
+                headers=owner_headers,
+            )
+            assert denied_unregistered_oxcart_read.status_code == 404
+            denied_viewer_provider_status = await client.get(
+                "/api/v1/integrations/github/status",
+                headers=viewer_headers,
+            )
+            assert denied_viewer_provider_status.status_code == 403
+
             bad_activation = await client.patch(
                 f"/api/v1/integrations/{integration['id']}",
                 headers=owner_headers,
