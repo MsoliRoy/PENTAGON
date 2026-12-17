@@ -288,7 +288,10 @@ async def test_postgres_objective_task_agent_and_audit_api() -> None:
             assert bad_activation.status_code == 409
             viewer_integrations = await client.get("/api/v1/integrations", headers=viewer_headers)
             assert viewer_integrations.status_code == 200
-            assert [item["id"] for item in viewer_integrations.json()] == [integration["id"]]
+            assert {item["id"] for item in viewer_integrations.json()} == {
+                integration["id"],
+                incomplete_integration.json()["id"],
+            }
             denied_integration = await client.post(
                 "/api/v1/integrations",
                 headers=viewer_headers,
