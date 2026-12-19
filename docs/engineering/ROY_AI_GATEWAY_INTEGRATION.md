@@ -85,7 +85,7 @@ Relevant files:
 | Output budget | Gateway current output ceiling is 256 tokens, PENTAGON worker default is 1,024 | Resolve by an explicit staging policy change only after workload/quality testing |
 | Streaming | External streaming unsupported; current worker uses non-streaming output | Use non-streaming requests |
 | Usage | Gateway records token usage; PENTAGON records per-run usage | Reconcile identifiers and avoid treating duplicated records as additive spend |
-| Runtime | No connected host inspection available through repository access | Require read-only SV1 runtime checks before staging network/deployment changes |
+| Runtime | Railway gateway staging deployment verified; Mac Docker worker runtime not yet inspected | Require read-only Docker-on-Mac discovery before local worker changes |
 
 ## 4. Required target design
 
@@ -222,7 +222,8 @@ The staging integration is accepted only when:
 ## 10. Current status and next action
 
 **Discovery status:** Repository architecture and configuration reviewed.  
-**Runtime status:** Not yet verified.  
+**Gateway runtime status:** Railway staging service online, one replica in `iad`, zero recent failures and no pending changes.  
+**Local PENTAGON runtime status:** Docker-on-Mac topology supplied by the user; container health and worker outbound path remain unverified.  
 **Code status:** No application code changed in this discovery commit.  
 **Deployment status:** No staging or production service changed.  
 **Cloud status:** Disabled; no external provider activation performed.
