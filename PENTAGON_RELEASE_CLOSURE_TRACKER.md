@@ -75,8 +75,8 @@ complete. A finding blocks release while `Critical`/`High` and open.
 
 | ID | Severity | Component | Status | Evidence |
 |---|---|---|---|---|
-| CONN-01 | High | GitHub connector workspace binding absent from RC | OPEN | see `PENTAGON_CONNECTOR_SECURITY_REVIEW.md`; fix = cherry-pick `a77d744…995a760` (PR #29) |
-| CONN-02 | Medium | OXCART tenant/org not independently asserted | OPEN | see review |
+| CONN-01 | High | GitHub connector workspace binding absent from RC | **FIXED** | `release/workspace-isolation-rc` (cherry-pick `a77d744…995a760`) + `test_github_workspace_binding.py` |
+| CONN-02 | Medium | OXCART tenant/org not independently asserted | **FIXED** | `release/security-remediation-rc` `4cc94f5` (expected tenant/org fail-closed) |
 | CONN-03 | Low | registry "active boundary" is decorative | OPEN | see review |
 | CONN-04 | Low | GitHub client no rate-limit/Retry-After | OPEN | see review |
 | CONN-05 | Info | provider-read audit uses random resource_id | OPEN | see review |
@@ -88,12 +88,19 @@ complete. A finding blocks release while `Critical`/`High` and open.
 | P0-DB-06 | Info | revision/docstring drift + placeholder alembic URL | OPEN | align IDs, strip URL |
 | P0-DB-07 | Info | tenant GUC locality depends on is_local=true | OPEN | pool reset hook |
 | AUTH-01 | Low | login timing oracle / email enumeration | OPEN | dummy Argon2 + per-IP limit |
-| AUTH-02 | Medium | `/auth/reauth` password check unthrottled | OPEN | route through account throttle |
+| AUTH-02 | Medium | `/auth/reauth` password check unthrottled | **FIXED** | `release/security-remediation-rc` `4cc94f5` (account-keyed throttle) |
 | AUTH-03 | Low | org role consulted in workspace cancel authz | OPEN | derive from workspace_role |
-| AUTH-04 | Low | `audit.read` on viewer not member (inversion) | OPEN | add to member |
+| AUTH-04 | Low | `audit.read` on viewer not member (inversion) | **FIXED** | `release/security-remediation-rc` `4cc94f5` (member += audit.read) |
 | AUTH-05 | Info | `organisation.manage`/`workspace.manage` unenforced | OPEN | implement or drop |
 | AUTH-06 | Info | JWT key doubles as HMAC pepper | OPEN | dedicated hmac_pepper |
 | AUTH-07 | Low | no per-IP login rate limit | OPEN | add per-IP axis |
+
+## 5a. Remediation branches
+
+| Branch | Fixes | Base | Tests |
+|---|---|---|---|
+| `release/workspace-isolation-rc` | CONN-01 | `release/1.0.0-rc.1` | ruff + 120 unit |
+| `release/security-remediation-rc` | CONN-02, AUTH-02, AUTH-04 | `release/1.0.0-rc.1` | ruff + 123 unit |
 
 > Note: the database review was performed against the working-tree `e510320` (the PR #21 source) because its environment had no git/DB tooling; the exact `30a5b9a` RC delta is unverified by that agent and must be re-checked at the final SHA.
 
