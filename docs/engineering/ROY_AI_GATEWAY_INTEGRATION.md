@@ -272,7 +272,7 @@ Distributed production readiness additionally requires:
 **Source lineage:** Compared all local trees. The RC worktrees are at `7287dd9`; P0 hardening is divergent and the primary P0 checkout has uncommitted changes. `PENTAGON_MASTER` is not a Git repository.  
 **Integration workspace:** Clean worktree created on `feat/roy-ai-gateway-integration-rc1`; the sibling `roy-ai-platform` repository is cloned.  
 **Application code:** GatewayProvider, settings, supervisor selection, failure mapping, unit tests and local Compose integration committed.  
-**CI:** Frontend checks pass. Earlier backend lint exposed a missing GatewayProvider test import; this was fixed. The latest backend validation run is in progress.  
+**CI:** Latest run #652: backend lint, PENTAGON test suite, Mesa worker tests, base Compose validation and API image build have passed; Mesa worker image build is in progress. Frontend dependency install, type-check and production build have passed. The integration-specific Compose file has not yet been executed on the Mac.  
 **Local integration:** Gateway/Ollama/worker containers have not been started. The integration reuses the existing PENTAGON worker network and does not recreate API, web or database services.  
 **Infrastructure:** No existing containers restarted, existing networks changed, secrets rotated or Railway services modified.  
 **Cloud providers:** Disabled.
