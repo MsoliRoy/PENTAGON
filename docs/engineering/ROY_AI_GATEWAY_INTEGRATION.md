@@ -1,6 +1,6 @@
 # Roy AI Gateway Integration — PENTAGON
 
-**Status:** Repository discovery complete; Railway staging gateway verified; local Docker runtime discovery and implementation remain  
+**Status:** Gateway discovery complete; local all-Docker integration design and future distributed deployment model defined; Mac runtime implementation remains  
 **Target branch:** `feat/roy-ai-gateway-integration`  
 **Repositories:** `MsoliRoy/PENTAGON`, `MsoliRoy/roy-ai-platform`  
 **Deployment scope:** Staging only  
@@ -102,22 +102,27 @@ The gateway provider must not become a general-purpose HTTP proxy. The trusted s
 
 ## 5. Network and transport design
 
-The deployment topology is split across two environments:
+Two deployment modes must be supported without changing the application contract.
 
-- PENTAGON advisory worker and disposable child run in Docker on the user's Mac.
-- Roy AI Gateway runs as a Railway service in the `ROY-AI-GATEWAY` project's `staging` environment, in region `iad`.
+### Mode A — Local integrated test environment (current development target)
 
-Use the Railway-generated HTTPS service domain from the Mac container:
+Run PENTAGON and Roy AI Gateway as separate Docker Compose projects/services on the Mac. For the end-to-end integration test, run a local gateway container built from `MsoliRoy/roy-ai-platform` rather than making the PENTAGON worker depend on the remote Railway gateway. Join only the PENTAGON advisory worker, PENTAGON API/control plane (where required by the current worker contract), and local gateway to a dedicated internal Docker network. Keep PostgreSQL on the database-only network. Keep the gateway's inference backend (for example, local Ollama) on a separate inference-only network shared only with the gateway and model server. Do not publish the gateway or model-server ports to the LAN; bind optional developer access to host loopback only. The worker must not receive general internet egress in this local test profile.
 
-- Base URL: `https://roy-ai-gateway-staging.up.railway.app`
-- Chat Completions path: `/v1/chat/completions`
-- Models path, for discovery only: `/v1/models`
+This gives repeatable, offline-capable integration tests on one Mac while preserving service boundaries. The gateway remains an independent service with the same OpenAI-compatible contract and application policy used in staging. Avoid copying gateway secrets into the PENTAGON repository or the child process. Use a dedicated local-only PENTAGON application key, distinct from Railway staging and production credentials.
 
-The current PENTAGON Compose file declares `worker_plane` as `internal: true`, and the `worker` service is attached only to that network. This intentionally prevents direct internet egress. The gateway therefore cannot be reached from the worker with the current topology, even when the Mac host itself has internet access. Do not solve this by attaching the worker directly to an unrestricted internet-connected bridge: the disposable child shares the worker container's network namespace and would inherit that egress path.
+The current PENTAGON `worker_plane` is `internal: true`, which is suitable for this local arrangement. The gateway's current Compose file attaches it to `roy-ai-applications` and `roy-ai-inference-private`; a local integration overlay must explicitly add the gateway to the dedicated PENTAGON integration network without exposing its inference network or weakening the worker network. Do not alter the existing base Compose file or the live Railway deployment as part of local discovery.
 
-Use a dedicated forward-proxy sidecar as the only egress path for the worker. Attach the proxy to both `worker_plane` and a dedicated non-internal egress network; keep the worker attached only to `worker_plane`. The proxy must allow only HTTPS CONNECT to the exact Railway gateway hostname on TCP 443, deny all other destinations and ports, publish no host port, and contain no gateway or provider credentials. Configure the trusted supervisor's gateway HTTP client to use this proxy explicitly. The child may share reachability to the proxy but must not receive the gateway bearer credential; proxy restrictions must prevent it from reaching other internet destinations.
+### Mode B — Remote Railway staging smoke test
 
-Do not configure Railway private DNS names, `*.railway.internal`, Docker cross-host bridge networks, `host.docker.internal` as the gateway address, or a second gateway container on the Mac. The Railway private service network is not the transport between a locally hosted Mac container and a Railway service.
+The Railway gateway is already deployed at `https://roy-ai-gateway-staging.up.railway.app`. The Mac host reaches its `/health` endpoint successfully (HTTP 200). The current PENTAGON worker container is not running, so worker-container connectivity and authenticated inference remain unverified. Because PENTAGON's `worker_plane` is internal, do not open unrestricted internet egress merely to test the remote gateway. Use the local all-Docker gateway for ordinary development; run a separate, explicitly controlled remote smoke test with an approved test process/network policy when required.
+
+### Mode C — Future distributed deployment (production target)
+
+Treat PENTAGON API, PENTAGON worker, Roy AI Gateway, model-serving backend, and databases as independently deployable services. Do not depend on Docker bridge networks, `container_name`, `host.docker.internal`, or Compose service names across hosts. Configure explicit service base URLs through environment-specific configuration and service discovery.
+
+Where the services share a cloud/VPC platform, use its private service networking for worker-to-control-plane and worker-to-gateway traffic. Where they run on different providers/servers, use an authenticated private overlay/VPN or tightly restricted HTTPS ingress with TLS verification, application identity, rate limits and destination allowlists. Restrict the worker service's egress to the PENTAGON control-plane API and the Roy AI Gateway only; do not give it general internet access. Keep the PENTAGON database private to the API/migration services. Keep model backends private to the gateway. No service should rely on another server's loopback address.
+
+For stricter hostile-code isolation in a future execution mode, separate the trusted worker supervisor and disposable execution process into distinct containers or network namespaces. The current disposable child is a trusted-code process boundary with resource limits, not a hostile-code VM; it shares the worker container's network namespace.
 
 Security controls for this public HTTPS route:
 
@@ -177,8 +182,10 @@ The current gateway classification header is caller-attested and is not content-
 - Unit-test IPC framing, payload bounds, request allowlist, credential non-disclosure and shutdown.
 - Mock-test gateway request/response, auth rejection, rate limits, timeouts, malformed JSON and missing usage.
 - Test that the child environment contains no worker token, control-plane URL, gateway key, proxy credentials or provider key.
-- Test that the worker has no direct internet egress and the proxy rejects every destination except the exact gateway hostname on TCP 443.
-- Test that no request can select an arbitrary destination or provider.
+- Test local Compose service discovery and that only the intended PENTAGON services can reach the local gateway.
+- Test that the local integration profile does not provide general internet egress to the PENTAGON worker.
+- Test remote HTTPS mode independently with the Railway staging endpoint, without weakening the local network profile.
+- Test that future distributed endpoint configuration rejects arbitrary destinations and untrusted model/provider selection.
 - Test local mode regression and existing cancellation/lease behavior.
 - Run all existing PENTAGON tests and CI.
 - Perform staging-only end-to-end inference using synthetic, non-sensitive content.
@@ -228,4 +235,4 @@ The staging integration is accepted only when:
 **Deployment status:** No staging or production service changed.  
 **Cloud status:** Disabled; no external provider activation performed.
 
-Next: complete read-only Docker-on-Mac discovery and verify the local worker configuration. Then implement the supervisor-native gateway provider and destination-restricted egress proxy on this feature branch, add mocked security tests, and run a synthetic end-to-end staging test without changing the existing Railway deployment or enabling cloud providers.
+Next: complete read-only Docker-on-Mac discovery and identify the local Compose project locations for PENTAGON and Roy AI Gateway. Then add an opt-in local integration Compose overlay, implement the supervisor-native gateway provider, add mocked security tests, and run a synthetic end-to-end test on the Mac. Keep remote Railway staging as a separate smoke-test target. This architecture must remain portable to independently deployed services on different servers; no production deployment or external provider activation is included.
