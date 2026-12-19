@@ -106,6 +106,8 @@ class Settings(BaseSettings):
     pentagon_oxcart_client_id: str | None = None
     pentagon_oxcart_client_secret: SecretStr | None = None
     pentagon_oxcart_workspace_id: UUID | None = None
+    pentagon_oxcart_expected_tenant_id: UUID | None = None
+    pentagon_oxcart_expected_organisation_id: UUID | None = None
     pentagon_oxcart_timeout_seconds: int = Field(default=10, ge=2, le=30)
     max_output_tokens: int = Field(default=1024, ge=128, le=4096)
     default_monthly_token_budget: int = Field(default=1000000, ge=10000, le=1000000000)
@@ -131,6 +133,11 @@ class Settings(BaseSettings):
     @field_validator("pentagon_oxcart_workspace_id", mode="before")
     @classmethod
     def empty_oxcart_workspace_is_unset(cls, value: object) -> object:
+        return None if value == "" else value
+
+    @field_validator("pentagon_oxcart_expected_tenant_id", "pentagon_oxcart_expected_organisation_id", mode="before")
+    @classmethod
+    def empty_oxcart_expected_ids_are_unset(cls, value: object) -> object:
         return None if value == "" else value
 
     @field_validator("pentagon_oxcart_client_id")

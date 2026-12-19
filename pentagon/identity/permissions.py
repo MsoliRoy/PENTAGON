@@ -72,6 +72,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
         "task.read", "agent.read", "agent.run.request", "agent.run.read", "agent.run.cancel",
         "foresight.run.request", "foresight.run.read", "foresight.run.cancel",
         "approval.read", "approval.request", "approval.cancel", "integration.read",
+        "audit.read",
     }),
     "viewer": frozenset({
         "organisation.read", "workspace.read", "objective.read", "task.read",
