@@ -38,13 +38,17 @@ The Mac host reached the Railway gateway /health endpoint and received HTTP 200.
 
 ### PENTAGON on the Mac
 
-The user reports that PENTAGON is run through Docker on macOS. The supplied discovery output shows:
+The user reports that PENTAGON is run through Docker on macOS. The supplied discovery output shows two independent PENTAGON Compose projects running simultaneously:
 
-- Local checkout: PENTAGON-RC-LOCAL.
-- Git state: detached HEAD at 7287dd9.
-- Compose service listing without profile activation showed db, migrate, api and web.
-- The command using the worker profile returned no containers. The advisory worker is therefore not instantiated in the reported Compose project state.
-- No worker-to-gateway request was tested.
+- `pentagon-local` uses `/Users/apple/Downloads/Project Eagle/Pentagon/PENTAGON-RC-LOCAL/compose.yaml`, exposing web on loopback port 3000 and API on loopback port 8000. Its PostgreSQL 17 container is healthy.
+- `pentagon-rc` uses a temporary OpenCode workspace at `/private/var/folders/.../opencode/pentagon-rc/compose.yaml`, exposing web on loopback port 3400 and API on loopback port 8400. Its PostgreSQL 17 container is healthy.
+- The active terminal checkout is `PENTAGON-RC-LOCAL`, detached at `7287dd9`.
+- `docker compose --profile worker ps --all` returned no worker container for the current checkout.
+- The local Docker inventory contains no running Roy AI Gateway container. The only confirmed live gateway deployment is Railway staging.
+- A separate `PENTAGON_MASTER/docker-compose.yml` exists. Its source revision and role have not yet been established.
+- No worker-to-gateway authenticated request was tested.
+
+Do not switch branches, delete containers, merge local source trees or assume that the temporary OpenCode checkout is authoritative. First compare the local repository HEADs, remotes, dirty state and worktree metadata.
 
 The detached local checkout is not the GitHub feature branch named above. Do not assume it is safe to switch branches or overlay the integration work onto the release-candidate checkout without reconciling its base commit first.
 
@@ -255,10 +259,11 @@ Distributed production readiness additionally requires:
 
 **Railway gateway:** Staging deployment online in iad; one replica; zero recent failures; no pending changes.  
 **Mac host reachability:** Gateway /health returned HTTP 200.  
-**PENTAGON local worker:** Not instantiated in the supplied Compose output; no worker-to-gateway request tested.  
-**Local Git checkout:** Detached at 7287dd9; do not assume it matches the remote integration branch.  
+**PENTAGON local workers:** No worker container is present in the supplied output. Two PENTAGON Compose projects are running (`pentagon-local` and temporary `pentagon-rc`).  
+**Local Git checkout:** `PENTAGON-RC-LOCAL` is detached at 7287dd9; `PENTAGON_MASTER` and the separate `PENTAGON` checkout still require comparison.  
+**Local Roy AI Gateway:** No gateway container appears in the Docker inventory; Railway staging is currently the deployed gateway.  
 **Application code:** No integration code changed.  
 **Infrastructure:** No containers restarted, networks changed, secrets rotated or Railway services modified.  
 **Cloud providers:** Disabled.
 
-Next action: complete read-only inventory of all local Docker projects and the two repository paths. Reconcile the detached PENTAGON release-candidate commit with the feature branch before code changes. Then implement the opt-in local integration overlay and GatewayProvider, test all services together on the Mac, and retain Railway staging as a separate remote smoke-test target. Keep the architecture portable to independent servers.
+Next action: compare the local `PENTAGON`, `PENTAGON-RC-LOCAL`, and `PENTAGON_MASTER` Git states; locate the local `roy-ai-platform` checkout and its Compose configuration. Choose one canonical integration worktree without changing either running PENTAGON environment. Reconcile the detached PENTAGON release-candidate commit with the feature branch before code changes. Then implement the opt-in local integration overlay and GatewayProvider, test all services together on the Mac, and retain Railway staging as a separate remote smoke-test target. Keep the architecture portable to independent servers.
