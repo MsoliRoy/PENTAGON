@@ -115,7 +115,7 @@ complete. A finding blocks release while `Critical`/`High` and open.
 | Connector security | REVIEWED (AI) | CONN-01 High fixed |
 | Workspace isolation | FIXED (integrated) | `release/1.0.0-rc.2` |
 | Backend regression | PASSED (rc.2) | 125 unit + 10 Postgres integration + 19 Mesa |
-| Frontend regression | IN PROGRESS | typecheck/build running |
+| Frontend regression | PASSED (rc.2) | typecheck + production build |
 | CI/CD | PARTIAL | candidate CI `50043889854` stale; needs rc.2 CI |
 | Docker & migration acceptance | PARTIAL | migration 0001–0016 clean on fresh PG; image build pending |
 | User-journey matrix | PENDING | |
