@@ -57,6 +57,7 @@ class ExecutorSettings(BaseSettings):
         try:
             parsed = urlsplit(endpoint)
             hostname = parsed.hostname
+            _ = parsed.port
         except ValueError:
             raise ValueError("Gateway endpoint must be a valid HTTP or HTTPS URL.") from None
         if (
