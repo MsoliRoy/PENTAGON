@@ -119,7 +119,7 @@ services:
     mem_limit: 768m
     cpus: 1.0
     environment:
-      PENTAGON_WORKER_TOKEN: ${PENTAGON_WORKER_TOKEN:?Set a dedicated local workspace-scoped worker token}
+      PENTAGON_WORKER_TOKEN: ${PENTAGON_WORKER_TOKEN:-}
       PENTAGON_API_BASE_URL: ${PENTAGON_API_BASE_URL:-http://api:8000/api/v1}
       PENTAGON_MODEL_PROVIDER: ${PENTAGON_MODEL_PROVIDER:-roy_ai_gateway}
       PENTAGON_GATEWAY_BASE_URL: ${PENTAGON_GATEWAY_BASE_URL:-http://roy-ai-gateway:8080}
@@ -137,7 +137,10 @@ services:
       PENTAGON_SANDBOX_CPU_SECONDS: ${PENTAGON_SANDBOX_CPU_SECONDS:-180}
       PENTAGON_SANDBOX_MAX_PROCESSES: ${PENTAGON_SANDBOX_MAX_PROCESSES:-8}
       PENTAGON_SANDBOX_MAX_OPEN_FILES: ${PENTAGON_SANDBOX_MAX_OPEN_FILES:-32}
-    command: ["python", "-m", "pentagon.executor"]
+    command:
+      - /bin/sh
+      - -lc
+      - 'test -n "$PENTAGON_WORKER_TOKEN" || { echo "PENTAGON_WORKER_TOKEN must be set to a dedicated local workspace token." >&2; exit 2; }; exec python -m pentagon.executor'
     depends_on:
       roy-ai-gateway:
         condition: service_healthy
