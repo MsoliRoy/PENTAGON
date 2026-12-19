@@ -6,11 +6,11 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     environment:
-      OXCART_API_KEY: \${LOCAL_OXCART_API_KEY:?Run scripts/setup-local-gateway-integration.sh}
-      EVA_API_KEY: \${LOCAL_EVA_API_KEY:?Run scripts/setup-local-gateway-integration.sh}
-      PENTAGON_API_KEY: \${PENTAGON_GATEWAY_API_KEY:?Run scripts/setup-local-gateway-integration.sh}
-      HANAWI_API_KEY: \${LOCAL_HANAWI_API_KEY:?Run scripts/setup-local-gateway-integration.sh}
-      ROY_AI_ADMIN_KEY: \${LOCAL_ROY_AI_ADMIN_KEY:?Run scripts/setup-local-gateway-integration.sh}
+      OXCART_API_KEY: ${LOCAL_OXCART_API_KEY:?Run scripts/setup-local-gateway-integration.sh}
+      EVA_API_KEY: ${LOCAL_EVA_API_KEY:?Run scripts/setup-local-gateway-integration.sh}
+      PENTAGON_API_KEY: ${PENTAGON_GATEWAY_API_KEY:?Run scripts/setup-local-gateway-integration.sh}
+      HANAWI_API_KEY: ${LOCAL_HANAWI_API_KEY:?Run scripts/setup-local-gateway-integration.sh}
+      ROY_AI_ADMIN_KEY: ${LOCAL_ROY_AI_ADMIN_KEY:?Run scripts/setup-local-gateway-integration.sh}
       OLLAMA_BASE_URL: http://ollama:11434
       GOVERNANCE_DB: /data/governance.sqlite3
       GOVERNANCE_BACKUP_DIR: /data/backups
@@ -49,7 +49,7 @@ services:
   # Inference backend is reachable only from the gateway over gateway_inference.
   # No host port is published. Internet egress is absent on this internal network.
   ollama:
-    image: \${LOCAL_OLLAMA_IMAGE:-ollama/ollama:latest}
+    image: ${LOCAL_OLLAMA_IMAGE:-ollama/ollama:latest}
     restart: unless-stopped
     init: true
     volumes:
@@ -80,7 +80,7 @@ services:
   # One-shot bootstrap only. It is the sole runtime service temporarily attached
   # to an egress-enabled network so it can download the approved local model.
   ollama-model-bootstrap:
-    image: \${LOCAL_OLLAMA_IMAGE:-ollama/ollama:latest}
+    image: ${LOCAL_OLLAMA_IMAGE:-ollama/ollama:latest}
     profiles: ["model-bootstrap"]
     restart: "no"
     environment:
@@ -119,24 +119,24 @@ services:
     mem_limit: 768m
     cpus: 1.0
     environment:
-      PENTAGON_WORKER_TOKEN: \${PENTAGON_WORKER_TOKEN:?Set a dedicated local workspace-scoped worker token}
-      PENTAGON_API_BASE_URL: \${PENTAGON_API_BASE_URL:-http://api:8000/api/v1}
-      PENTAGON_MODEL_PROVIDER: \${PENTAGON_MODEL_PROVIDER:-roy_ai_gateway}
-      PENTAGON_GATEWAY_BASE_URL: \${PENTAGON_GATEWAY_BASE_URL:-http://roy-ai-gateway:8080}
-      PENTAGON_GATEWAY_API_KEY: \${PENTAGON_GATEWAY_API_KEY:?Run scripts/setup-local-gateway-integration.sh}
-      PENTAGON_GATEWAY_MODEL_NAME: \${PENTAGON_GATEWAY_MODEL_NAME:-local/qwen2.5:0.5b}
-      PENTAGON_GATEWAY_MAX_OUTPUT_TOKENS: \${PENTAGON_GATEWAY_MAX_OUTPUT_TOKENS:-256}
-      PENTAGON_MODEL_BASE_URL: \${PENTAGON_MODEL_BASE_URL:-http://host.docker.internal:11434}
-      PENTAGON_MODEL_NAME: \${PENTAGON_MODEL_NAME:-qwen2.5:0.5b}
-      PENTAGON_WORKER_INSTANCE_ID: \${PENTAGON_WORKER_INSTANCE_ID:-pentagon-gateway-integration-worker}
+      PENTAGON_WORKER_TOKEN: ${PENTAGON_WORKER_TOKEN:?Set a dedicated local workspace-scoped worker token}
+      PENTAGON_API_BASE_URL: ${PENTAGON_API_BASE_URL:-http://api:8000/api/v1}
+      PENTAGON_MODEL_PROVIDER: ${PENTAGON_MODEL_PROVIDER:-roy_ai_gateway}
+      PENTAGON_GATEWAY_BASE_URL: ${PENTAGON_GATEWAY_BASE_URL:-http://roy-ai-gateway:8080}
+      PENTAGON_GATEWAY_API_KEY: ${PENTAGON_GATEWAY_API_KEY:?Run scripts/setup-local-gateway-integration.sh}
+      PENTAGON_GATEWAY_MODEL_NAME: ${PENTAGON_GATEWAY_MODEL_NAME:-local/qwen2.5:0.5b}
+      PENTAGON_GATEWAY_MAX_OUTPUT_TOKENS: ${PENTAGON_GATEWAY_MAX_OUTPUT_TOKENS:-256}
+      PENTAGON_MODEL_BASE_URL: ${PENTAGON_MODEL_BASE_URL:-http://host.docker.internal:11434}
+      PENTAGON_MODEL_NAME: ${PENTAGON_MODEL_NAME:-qwen2.5:0.5b}
+      PENTAGON_WORKER_INSTANCE_ID: ${PENTAGON_WORKER_INSTANCE_ID:-pentagon-gateway-integration-worker}
       PENTAGON_POLL_INTERVAL_SECONDS: 3
       PENTAGON_HEARTBEAT_INTERVAL_SECONDS: 20
-      PENTAGON_REQUEST_TIMEOUT_SECONDS: \${PENTAGON_REQUEST_TIMEOUT_SECONDS:-120}
-      PENTAGON_MAX_OUTPUT_TOKENS: \${PENTAGON_MAX_OUTPUT_TOKENS:-1024}
-      PENTAGON_SANDBOX_MEMORY_MB: \${PENTAGON_SANDBOX_MEMORY_MB:-512}
-      PENTAGON_SANDBOX_CPU_SECONDS: \${PENTAGON_SANDBOX_CPU_SECONDS:-180}
-      PENTAGON_SANDBOX_MAX_PROCESSES: \${PENTAGON_SANDBOX_MAX_PROCESSES:-8}
-      PENTAGON_SANDBOX_MAX_OPEN_FILES: \${PENTAGON_SANDBOX_MAX_OPEN_FILES:-32}
+      PENTAGON_REQUEST_TIMEOUT_SECONDS: ${PENTAGON_REQUEST_TIMEOUT_SECONDS:-120}
+      PENTAGON_MAX_OUTPUT_TOKENS: ${PENTAGON_MAX_OUTPUT_TOKENS:-1024}
+      PENTAGON_SANDBOX_MEMORY_MB: ${PENTAGON_SANDBOX_MEMORY_MB:-512}
+      PENTAGON_SANDBOX_CPU_SECONDS: ${PENTAGON_SANDBOX_CPU_SECONDS:-180}
+      PENTAGON_SANDBOX_MAX_PROCESSES: ${PENTAGON_SANDBOX_MAX_PROCESSES:-8}
+      PENTAGON_SANDBOX_MAX_OPEN_FILES: ${PENTAGON_SANDBOX_MAX_OPEN_FILES:-32}
     command: ["python", "-m", "pentagon.executor"]
     depends_on:
       roy-ai-gateway:
@@ -150,7 +150,7 @@ networks:
   # project. Override PENTAGON_WORKER_NETWORK if the selected test API differs.
   pentagon_worker_plane:
     external: true
-    name: \${PENTAGON_WORKER_NETWORK:-pentagon-local_worker_plane}
+    name: ${PENTAGON_WORKER_NETWORK:-pentagon-local_worker_plane}
   gateway_peer:
     name: pentagon_gateway_integration_peer
     internal: true
