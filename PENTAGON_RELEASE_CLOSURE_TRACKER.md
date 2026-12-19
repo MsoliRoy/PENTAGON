@@ -109,15 +109,15 @@ complete. A finding blocks release while `Critical`/`High` and open.
 | Gate | Status | Evidence |
 |---|---|---|
 | Repository consistency | VERIFIED | section 1–2 above |
-| PR dependency integration | PENDING | PR #29 not merged |
-| Database & RLS security | REVIEWED (AI) | no Critical/High; 2 Medium + defense-in-depth |
-| Identity & authentication | REVIEWED (AI) | no Critical/High; AUTH-02 Medium |
-| Connector security | REVIEWED (AI) | CONN-01 High (workspace binding) |
-| Workspace isolation | PENDING | PR #29 |
-| Backend regression | PENDING | |
-| Frontend regression | PENDING | |
-| CI/CD | PARTIAL | candidate CI run `50043889854` pass (now stale after 30a5b9a) |
-| Docker & migration acceptance | PARTIAL | local RC build succeeded; see local acceptance |
+| PR dependency integration | INTEGRATED (draft) | `release/1.0.0-rc.2` = rc.1 + workspace-isolation + security-remediation |
+| Database & RLS security | REVIEWED (AI) | no Critical/High; migration `0016` fixes P0-DB-04/05 |
+| Identity & authentication | REVIEWED (AI) | AUTH-02 fixed |
+| Connector security | REVIEWED (AI) | CONN-01 High fixed |
+| Workspace isolation | FIXED (integrated) | `release/1.0.0-rc.2` |
+| Backend regression | PASSED (rc.2) | 125 unit + 10 Postgres integration + 19 Mesa |
+| Frontend regression | IN PROGRESS | typecheck/build running |
+| CI/CD | PARTIAL | candidate CI `50043889854` stale; needs rc.2 CI |
+| Docker & migration acceptance | PARTIAL | migration 0001–0016 clean on fresh PG; image build pending |
 | User-journey matrix | PENDING | |
 | TLS & secrets | NOT STARTED | operational, founder-gated |
 | Monitoring & incident response | NOT STARTED | operational |
