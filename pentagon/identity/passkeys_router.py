@@ -192,8 +192,18 @@ async def reauthenticate(
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, bool]:
     auth_session = await _current_auth_session(request, user, session, lock=True)
+    throttle = await reserve_login_attempt(session, user.email)
+    if not throttle.allowed:
+        await session.commit()
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many unsuccessful verification attempts. Try again later.",
+            headers={"Retry-After": str(throttle.retry_after_seconds)},
+        )
     if not verify_password(payload.password, user.password_hash):
+        await session.commit()
         raise HTTPException(status_code=401, detail="Password confirmation failed.")
+    await clear_login_attempts(session, user.email)
     auth_session.password_verified_at = datetime.now(UTC)
     await session.commit()
     return {"reauthenticated": True}

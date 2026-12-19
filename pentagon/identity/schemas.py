@@ -53,4 +53,5 @@ class RequestContextRead(BaseModel):
     workspace_id: UUID
     organisation_role: str
     workspace_role: str
+    correlation_id: str
     permissions: list[str]

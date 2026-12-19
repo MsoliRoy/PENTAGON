@@ -14,6 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pentagon.core.config import settings
 from pentagon.identity.models import AuthLoginAttempt
 
+# Lock is applied on the Nth unsuccessful attempt within the window (N=8):
+# attempts 1..7 are allowed (and recorded), attempt 8 is denied and starts lockout.
 MAX_LOGIN_ATTEMPTS = 8
 LOGIN_WINDOW = timedelta(minutes=15)
 LOGIN_LOCKOUT = timedelta(minutes=15)

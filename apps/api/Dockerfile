@@ -7,14 +7,16 @@ WORKDIR /app
 
 RUN addgroup --system pentagon && adduser --system --ingroup pentagon pentagon
 
-COPY pyproject.toml README.md ./
+COPY pyproject.toml README.md constraints.txt ./
 COPY pentagon ./pentagon
 COPY apps ./apps
 COPY migrations ./migrations
 COPY scripts ./scripts
 COPY alembic.ini ./
 
-RUN pip install --no-cache-dir .
+# Install pinned third-party dependencies first, then install the project
+# without re-resolving dependency versions.
+RUN pip install --no-cache-dir -r constraints.txt && pip install --no-cache-dir --no-deps .
 
 USER pentagon
 

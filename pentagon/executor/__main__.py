@@ -4,6 +4,7 @@ import os
 
 from pydantic import ValidationError
 
+from pentagon.core.logging import configure_logging
 from pentagon.executor.client import ControlPlaneClient
 from pentagon.executor.isolation import DisposableRunExecutor, protect_worker_process
 from pentagon.executor.settings import ExecutorSettings
@@ -11,10 +12,7 @@ from pentagon.executor.worker import AdvisoryWorker
 
 
 def main() -> None:
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
+    configure_logging(service="pentagon-advisory-worker")
     try:
         settings = ExecutorSettings()
     except ValidationError:
