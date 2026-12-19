@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from json import JSONDecodeError
 from typing import Literal
 from urllib.parse import urlsplit
+from uuid import UUID
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -74,6 +75,8 @@ class OxcartClientConfig:
     client_id: str
     client_secret: str = field(repr=False, compare=False)
     timeout_seconds: float = 10.0
+    expected_tenant_id: UUID | None = None
+    expected_organisation_id: UUID | None = None
 
 
 class OxcartReadOnlyClient:
@@ -108,6 +111,8 @@ class OxcartReadOnlyClient:
 
         self._client_id = config.client_id
         self._client_secret = config.client_secret
+        self._expected_tenant_id = config.expected_tenant_id
+        self._expected_organisation_id = config.expected_organisation_id
         self._http = httpx.AsyncClient(
             base_url=config.base_url.rstrip("/") + "/",
             timeout=httpx.Timeout(config.timeout_seconds),
@@ -301,6 +306,20 @@ class OxcartReadOnlyClient:
             raise OxcartUpstreamUnavailable(
                 "OXCART executive overview does not match the agreed response contract."
             ) from None
+
+        # Independent tenant boundary: never trust token issuance alone. Reject a
+        # response whose tenant/organisation does not match the approved mapping.
+        if self._expected_tenant_id is not None and overview.tenant_id != self._expected_tenant_id:
+            raise OxcartUpstreamUnavailable(
+                "OXCART executive overview tenant does not match the approved mapping."
+            )
+        if (
+            self._expected_organisation_id is not None
+            and overview.organisation_id != self._expected_organisation_id
+        ):
+            raise OxcartUpstreamUnavailable(
+                "OXCART executive overview organisation does not match the approved mapping."
+            )
 
         projects_payload = await self._get_json(
             "/api/v1/integrations/pentagon/v1/projects",

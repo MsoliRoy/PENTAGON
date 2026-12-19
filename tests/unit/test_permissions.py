@@ -136,3 +136,15 @@ def test_generic_registry_read_does_not_grant_provider_evidence() -> None:
     assert has_permission(permissions, "integration.read")
     assert not has_permission(permissions, "integration.github.read")
     assert not has_permission(permissions, "integration.oxcart.read")
+
+
+def test_member_can_read_audit_events() -> None:
+    permissions = permissions_for_scope("member", "member")
+    assert has_permission(permissions, "audit.read")
+
+
+def test_member_has_same_audit_read_as_viewer() -> None:
+    member = permissions_for_scope("member", "member")
+    viewer = permissions_for_scope("viewer", "viewer")
+    assert has_permission(member, "audit.read")
+    assert has_permission(viewer, "audit.read")

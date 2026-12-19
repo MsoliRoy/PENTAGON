@@ -175,3 +175,50 @@ async def test_revoking_another_session_fails_without_recent_step_up(db_session)
     with pytest.raises(HTTPException) as error:
         await revoke_auth_session(other.id, make_request(current.id), user, db_session)
     assert error.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_reauth_password_check_is_throttled(db_session) -> None:
+    from fastapi import HTTPException
+
+    from pentagon.core.security import hash_password
+    from pentagon.identity.auth_throttle import MAX_LOGIN_ATTEMPTS
+    from pentagon.identity.passkeys_router import (
+        ReauthenticationPayload,
+        reauthenticate,
+    )
+
+    user = User(
+        id=uuid4(),
+        email=f"{uuid4().hex}@example.test",
+        display_name="Reauth Test",
+        password_hash=hash_password("correct-password-123"),
+        is_active=True,
+    )
+    db_session.add(user)
+    await db_session.flush()
+
+    now = datetime.now(UTC)
+    auth_session = AuthSession(
+        id=uuid4(),
+        user_id=user.id,
+        created_at=now,
+        expires_at=now + timedelta(days=1),
+        password_verified_at=now,
+        user_agent="test",
+    )
+    db_session.add(auth_session)
+    await db_session.commit()
+
+    payload = ReauthenticationPayload(password="wrong-password")
+    request = make_request(auth_session.id)
+
+    for _ in range(MAX_LOGIN_ATTEMPTS - 1):
+        with pytest.raises(HTTPException) as exc:
+            await reauthenticate(payload, request, user, db_session)
+        assert exc.value.status_code == 401
+
+    with pytest.raises(HTTPException) as exc:
+        await reauthenticate(payload, request, user, db_session)
+    assert exc.value.status_code == 429
+    assert exc.value.headers.get("Retry-After") is not None

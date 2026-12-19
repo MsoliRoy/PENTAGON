@@ -103,6 +103,8 @@ def _oxcart_client(context: RequestContext) -> OxcartReadOnlyClient:
             client_id=settings.pentagon_oxcart_client_id or "",
             client_secret=secret.get_secret_value(),
             timeout_seconds=float(settings.pentagon_oxcart_timeout_seconds),
+            expected_tenant_id=settings.pentagon_oxcart_expected_tenant_id,
+            expected_organisation_id=settings.pentagon_oxcart_expected_organisation_id,
         )
     )
 

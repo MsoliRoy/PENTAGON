@@ -351,3 +351,37 @@ def test_oxcart_workspace_access_is_bound_to_the_configured_workspace(monkeypatc
     with pytest.raises(HTTPException) as error:
         _require_oxcart_workspace(other_workspace)
     assert error.value.status_code == 404
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("field", "bad_value"),
+    [
+        ("tenant_id", "00000000-0000-0000-0000-000000000001"),
+        ("organisation_id", "00000000-0000-0000-0000-000000000002"),
+    ],
+)
+async def test_overview_tenant_or_org_mismatch_fails_closed(field: str, bad_value: str) -> None:
+    bound_config = OxcartClientConfig(
+        base_url="https://oxcart.example.test",
+        client_id=_CLIENT_ID,
+        client_secret=_CLIENT_SECRET,
+        timeout_seconds=5,
+        expected_tenant_id=UUID(_TENANT_ID),
+        expected_organisation_id=UUID(_ORGANISATION_ID),
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v1/auth/service-token":
+            return httpx.Response(200, json=_token_payload())
+        if request.url.path.endswith("/overview"):
+            overview = _overview()
+            overview[field] = bad_value
+            return httpx.Response(200, json=overview)
+        pytest.fail(f"Unexpected OXCART endpoint: {request.url.path}")
+
+    async with OxcartReadOnlyClient(
+        bound_config, transport=httpx.MockTransport(handler)
+    ) as client:
+        with pytest.raises(OxcartUpstreamUnavailable):
+            await client.read_evidence()
