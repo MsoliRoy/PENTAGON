@@ -61,3 +61,15 @@ def test_gateway_mode_accepts_remote_https_endpoint() -> None:
     )
 
     assert settings.gateway_base_url.startswith("https://")
+
+
+
+def test_ollama_mode_tolerates_an_empty_optional_gateway_key() -> None:
+    settings = ExecutorSettings(
+        worker_token=_worker_token(),
+        model_provider="ollama",
+        gateway_api_key="",
+    )
+
+    assert settings.model_provider == "ollama"
+    assert settings.gateway_api_key is None
