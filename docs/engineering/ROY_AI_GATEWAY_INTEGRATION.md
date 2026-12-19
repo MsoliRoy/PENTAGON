@@ -268,11 +268,13 @@ Distributed production readiness additionally requires:
 
 **Railway gateway:** Staging deployment online in iad; one replica; zero recent failures; no pending changes.  
 **Mac host reachability:** Gateway /health returned HTTP 200.  
-**PENTAGON local workers:** No worker container is present in the supplied output. Two PENTAGON Compose projects are running (`pentagon-local` and temporary `pentagon-rc`).  
-**Local Git checkout:** `PENTAGON-RC-LOCAL` is detached at 7287dd9; `PENTAGON_MASTER` and the separate `PENTAGON` checkout still require comparison.  
-**Local Roy AI Gateway:** No gateway container appears in the Docker inventory; Railway staging is currently the deployed gateway.  
-**Application code:** No integration code changed.  
-**Infrastructure:** No containers restarted, networks changed, secrets rotated or Railway services modified.  
+**PENTAGON local runtime:** `pentagon-local` and `pentagon-rc` remain running; neither has an advisory worker container.  
+**Source lineage:** Compared all local trees. The RC worktrees are at `7287dd9`; P0 hardening is divergent and the primary P0 checkout has uncommitted changes. `PENTAGON_MASTER` is not a Git repository.  
+**Integration workspace:** Clean worktree created on `feat/roy-ai-gateway-integration-rc1`; the sibling `roy-ai-platform` repository is cloned.  
+**Application code:** GatewayProvider, settings, supervisor selection, failure mapping, unit tests and local Compose integration committed.  
+**CI:** Frontend checks pass. Earlier backend lint exposed a missing GatewayProvider test import; this was fixed. The latest backend validation run is in progress.  
+**Local integration:** Gateway/Ollama/worker containers have not been started. The integration reuses the existing PENTAGON worker network and does not recreate API, web or database services.  
+**Infrastructure:** No existing containers restarted, existing networks changed, secrets rotated or Railway services modified.  
 **Cloud providers:** Disabled.
 
-Next action: validate the GitHub Actions run for the latest integration commit. On the Mac, run `scripts/setup-local-gateway-integration.sh`, add a dedicated local workspace-scoped PENTAGON worker token to `.env.gateway.local`, validate the standalone Compose file and network/API DNS, then start Ollama and perform the one-shot model bootstrap. Start the integration worker only after confirming its token is scoped to a synthetic test workspace with no live jobs. Run the end-to-end test against local Gateway first; Railway staging remains a separate remote smoke-test target. Keep the same service contract portable to independent servers.
+Next action: complete the latest CI run and repair any backend lint/test failures. On the Mac, run `bash scripts/setup-local-gateway-integration.sh`, add a dedicated worker token scoped to a synthetic test workspace, then validate the external worker network and API DNS alias. Start Ollama and perform the one-shot model bootstrap. Start the integration worker only after confirming its workspace has no live or production jobs. Run local Gateway inference first; Railway staging remains a separate remote smoke-test target. Keep the same service contract portable to independent servers.
