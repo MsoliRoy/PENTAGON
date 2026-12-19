@@ -1,7 +1,7 @@
 # PENTAGON — Roy AI Gateway Integration Architecture
 
-**Status:** RC-aligned architecture and repository discovery complete; implementation not yet started  
-**Branch:** feat/roy-ai-gateway-integration  
+**Status:** Initial RC-aligned implementation committed; local Docker execution and CI validation pending  
+**Branch:** feat/roy-ai-gateway-integration-rc1  
 **Scope:** Local Docker integration on macOS first; independently deployable services for eventual multi-server production  
 **Cloud inference:** Disabled unless separately approved  
 **Production changes:** None
@@ -16,8 +16,10 @@ The local Git evidence establishes the following:
 - `/private/var/folders/.../opencode/pentagon-release` is another existing worktree at commit `2f0a33c`, branch `release/closure-evidence`.
 - `PENTAGON_MASTER` is not a Git working tree.
 - GitHub ancestry comparison shows the release candidate commit is 52 commits ahead of `main`. Remote `fix/p0-production-hardening` is 12 commits ahead of `main`; the release candidate and P0 branch have diverged from their shared `main` ancestor.
-- The earlier `feat/roy-ai-gateway-integration` branch is documentation-only and based on `main`. To avoid implementing against the wrong application baseline, a separate `feat/roy-ai-gateway-integration-rc1` branch was created from the exact RC commit `7287dd9a57cfab105a9e4a98fa3a2460b73c22a5`. It currently adds this architecture document only.
-- A bounded search of the Mac home directory did not locate a local `roy-ai-platform` or `roy-ai-gateway` checkout. The Railway deployment remains the only confirmed live gateway instance.
+- The earlier `feat/roy-ai-gateway-integration` branch is documentation-only and based on `main`. The implementation branch `feat/roy-ai-gateway-integration-rc1` is based on exact RC commit `7287dd9a57cfab105a9e4a98fa3a2460b73c22a5`.
+- The user created a clean worktree for `feat/roy-ai-gateway-integration-rc1` and cloned `MsoliRoy/roy-ai-platform` into the sibling directory `Project Eagle/roy-ai-platform`.
+- The integration branch now contains a supervisor-native `GatewayProvider`, explicit provider/secret/model settings, mocked provider and settings tests, a disposable-child secret non-inheritance assertion, and an opt-in standalone local integration Compose file plus local-only credential-generation script.
+- The local Gateway container has not yet been started. The only confirmed deployed Gateway remains Railway staging.
 
 **Implementation base:** the RC-aligned branch above. Do not merge the P0 branch, rebase the RC, change the dirty primary checkout, reuse the temporary OpenCode worktree, or mutate either running PENTAGON environment as part of this integration discovery.
 
@@ -124,23 +126,23 @@ The current disposable child is a trusted-code process/resource boundary, not a 
 
 This is the immediate target.
 
-Run PENTAGON and Roy AI Gateway as separate services on the Mac. Prefer separate Compose projects or an opt-in integration Compose overlay; do not make local integration the default production Compose configuration.
+Run the new PENTAGON worker and Roy AI Gateway as a separate integration Compose project on the Mac, while reusing the already-running `pentagon-local` API/control plane and its existing workspace database. This avoids recreating the API/web/database services, taking over their host ports or copying their database volume. Do not make local integration the default production Compose configuration.
 
 Target local topology:
 
-- PENTAGON API and advisory worker communicate over the existing internal worker/control-plane network.
-- PostgreSQL remains on its database-only network and is not reachable by the gateway or model runner.
-- Roy AI Gateway joins a dedicated internal PENTAGON integration network so the trusted worker can reach it by Docker service DNS.
-- The gateway joins a separate inference-only network shared with its model-serving backend (for example, local Ollama).
-- The model-serving backend is not reachable from PENTAGON API, web or worker except through the gateway service contract.
+- The integration worker attaches to the existing `pentagon-local_worker_plane` network and reaches the already-running API through its Compose DNS alias `api`.
+- The integration worker also attaches to a new internal `gateway_peer` network. The PENTAGON API, web and database are not attached to that peer network.
+- Roy AI Gateway joins only `gateway_peer` and a separate internal `gateway_inference` network.
+- Local Ollama joins only `gateway_inference`; it is not reachable from the PENTAGON worker, API or web.
+- PostgreSQL remains on its existing database-only network and is not reachable by the gateway or model runner.
 - No gateway or model-server port is published to the LAN. Any optional developer port binds to 127.0.0.1 only.
 - The PENTAGON worker receives no general internet egress in this local integrated profile.
 - A dedicated local-only PENTAGON application key is used. It must differ from Railway staging and production credentials.
 - Gateway secrets live in local secret files or an approved local secret store, not in Git.
 
-The existing PENTAGON worker_plane is internal and can remain so. The gateway repository's Compose file currently references separate external application and inference networks. A local integration overlay must establish the shared worker-to-gateway network deliberately, while preserving database and model-backend segmentation. Do not weaken the base Compose file simply to make a test pass.
+The existing `pentagon-local_worker_plane` is internal and is reused as an external network by the standalone integration Compose project. The new worker joins this network plus `gateway_peer`; the existing PENTAGON API is not given access to the gateway peer. The local Gateway is built from the sibling `roy-ai-platform/gateway` source checkout and receives a distinct set of local-only application keys. A one-shot model-bootstrap service is the only integration component temporarily attached to a non-internal egress network; it downloads the local Ollama model and exits. The long-running worker, gateway and Ollama services remain on internal networks with no general internet egress.
 
-The integration overlay must be opt-in and reversible. It must not alter the Railway deployment or production settings.
+The integration Compose file is standalone and opt-in. It starts only the worker, gateway and model backend; it does not recreate or reconfigure the running PENTAGON API, web or database. It must not alter the Railway deployment or production settings.
 
 ## 5. Deployment mode B — Railway staging remote smoke test
 
@@ -195,45 +197,37 @@ If a future deployment executes untrusted user code, move that execution out of 
 ## 8. Implementation work packages
 
 ### WP0 — Local runtime and checkout discovery
-- Identify the actual local PENTAGON and Roy AI Gateway repository paths.
-- Inventory Docker Compose projects, containers, profiles, health, images, networks and volumes without printing environment values.
-- Confirm the release-candidate commit and branch ancestry before rebasing or checking out the integration branch.
-- Confirm local model-server availability and whether the gateway's governance volume is persistent.
-- Do not restart, rebuild or mutate existing services during discovery.
+- Completed: compared `PENTAGON`, `PENTAGON-RC-LOCAL`, the temporary OpenCode worktrees and `PENTAGON_MASTER`.
+- Completed: established the RC-aligned integration worktree and cloned the Gateway repository beside it.
+- Remaining: verify the API network alias and health from the new integration worker's network; inspect the local model volume after bootstrap.
+- Preserve the existing P0 dirty checkout and both running PENTAGON environments.
 
 ### WP1 — Supervisor-native GatewayProvider
-- Implement a GatewayProvider using the existing ModelProvider contract.
-- Add explicit provider mode configuration: ollama or roy_ai_gateway.
-- Keep the gateway credential in supervisor memory as a secret value; never inherit it into the child.
-- Validate the fixed base URL, HTTPS requirements outside isolated local mode, model alias and response schema.
-- Enforce bounded non-streaming HTTP, timeouts, cancellation and response size.
-- Normalise provider/model/usage/latency into the existing PENTAGON result envelope.
-- Preserve the Ollama path as a reversible fallback selected explicitly by configuration; never silently fail over between providers.
+- Implemented on the RC-aligned branch: OpenAI-compatible Chat Completions adapter using the existing ModelProvider interface.
+- Implemented: explicit `ollama` / `roy_ai_gateway` mode, dedicated `SecretStr` gateway key, fixed chat path, current PENTAGON allowlisted alias, non-streaming request and 256-token gateway ceiling.
+- Implemented: response/schema and usage validation, prompt limit enforcement, redaction, timeout/status mapping and normalized provider/model/usage/latency result fields.
+- Implemented: supervisor selects GatewayProvider directly; it removes gateway and worker tokens from the inherited environment. Gateway mode does not pass the credential to the disposable child.
+- Remaining: execute tests and inspect HTTP response-size behavior under live local Gateway responses.
 
 ### WP2 — Gateway policy and configuration
-- Add explicit gateway base URL, logical model alias, request timeout, output ceiling and secret settings.
-- Ensure local, Railway staging and production configurations use distinct credentials and endpoints.
-- Do not put secret values in .env.example, test fixtures, GitHub Actions logs or repository history.
-- Keep model/provider choice out of user task payloads.
-- Do not change the live Railway application policy until workload tests justify a separate approved change.
+- Implemented: gateway endpoint, secret, provider mode, alias and output ceiling settings; remote gateway URLs require HTTPS, while local single-label Docker service names may use HTTP.
+- Implemented: gateway mode rejects missing credentials and model aliases outside the current explicit PENTAGON allowlist.
+- Implemented: empty optional gateway credentials remain valid in the default Ollama mode.
+- Local credential script generates distinct random app/admin keys into an ignored mode-0600 file; the worker token is left blank for controlled workspace-specific provisioning.
+- No Railway variable, application policy, provider switch or production secret has been changed.
 
 ### WP3 — Local Compose integration overlay
-- Add an opt-in local integration Compose file or equivalent repeatable overlay.
-- Connect only the PENTAGON worker/control-plane path and the local gateway through the dedicated internal integration network.
-- Keep PostgreSQL isolated and the gateway/model backend on a separate inference network.
-- Do not publish gateway or model-server ports to the LAN.
-- Ensure the worker's local integrated profile has no general internet egress.
-- Use a dedicated local PENTAGON application identity and persistent local governance data.
-- Keep base Compose and production configuration unchanged.
+- Implemented: standalone `compose.gateway-integration.yaml` that starts only a new worker, local Gateway and local Ollama; existing API/web/database services are not recreated.
+- Implemented: worker uses the existing `pentagon-local_worker_plane` external network plus an internal Gateway peer network; Gateway and Ollama share a separate internal inference network.
+- Implemented: no Gateway/Ollama ports are published; model download is performed by a one-shot bootstrap service with temporary egress.
+- Implemented: local-only key-generation script; `.env.gateway.local` is ignored by Git.
+- Remaining: validate Compose config against the actual Mac Docker Engine and confirm the `api` DNS alias is available on `pentagon-local_worker_plane`.
 
 ### WP4 — Test and assurance
-- Unit-test request construction, fixed endpoint enforcement, payload bounds, secret non-disclosure, response validation and usage extraction.
-- Mock-test authentication failure, policy rejection, rate limits, timeouts, malformed JSON, missing usage and oversized responses.
-- Test that the disposable child does not receive the gateway key, worker credential, control-plane headers or provider credentials.
-- Test local Docker service DNS and that only the intended services can reach the gateway.
-- Test that the local profile does not grant general internet egress to the worker.
-- Test Ollama-mode regression, worker leases, cancellation, retries and result settlement.
-- Run the full PENTAGON test suite and CI on the integration branch.
+- Added mocked tests for the GatewayProvider success contract, auth/policy/rate-limit/upstream status mapping, prompt bounds and missing usage metadata.
+- Added settings tests for required key, allowlisted alias, internal HTTP, remote HTTPS, and Ollama-mode empty-key compatibility.
+- Extended disposable-child tests to assert the Gateway key is not inherited.
+- Pending: CI execution, Docker Compose config validation, live local network isolation, model inference, worker lease/cancellation regression and usage reconciliation.
 
 ### WP5 — Staging and distributed deployment validation
 - Run synthetic end-to-end inference against the local Docker gateway first.
@@ -281,4 +275,4 @@ Distributed production readiness additionally requires:
 **Infrastructure:** No containers restarted, networks changed, secrets rotated or Railway services modified.  
 **Cloud providers:** Disabled.
 
-Next action: compare the local `PENTAGON`, `PENTAGON-RC-LOCAL`, and `PENTAGON_MASTER` Git states; locate the local `roy-ai-platform` checkout and its Compose configuration. Choose one canonical integration worktree without changing either running PENTAGON environment. Reconcile the detached PENTAGON release-candidate commit with the feature branch before code changes. Then implement the opt-in local integration overlay and GatewayProvider, test all services together on the Mac, and retain Railway staging as a separate remote smoke-test target. Keep the architecture portable to independent servers.
+Next action: validate the GitHub Actions run for the latest integration commit. On the Mac, run `scripts/setup-local-gateway-integration.sh`, add a dedicated local workspace-scoped PENTAGON worker token to `.env.gateway.local`, validate the standalone Compose file and network/API DNS, then start Ollama and perform the one-shot model bootstrap. Start the integration worker only after confirming its token is scoped to a synthetic test workspace with no live jobs. Run the end-to-end test against local Gateway first; Railway staging remains a separate remote smoke-test target. Keep the same service contract portable to independent servers.
