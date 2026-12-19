@@ -1,10 +1,25 @@
 # PENTAGON — Roy AI Gateway Integration Architecture
 
-**Status:** Architecture and repository discovery complete; implementation not yet started  
+**Status:** RC-aligned architecture and repository discovery complete; implementation not yet started  
 **Branch:** feat/roy-ai-gateway-integration  
 **Scope:** Local Docker integration on macOS first; independently deployable services for eventual multi-server production  
 **Cloud inference:** Disabled unless separately approved  
 **Production changes:** None
+
+## 0. Source tree and branch lineage
+
+The local Git evidence establishes the following:
+
+- The primary repository checkout is `PENTAGON`, on `fix/p0-production-hardening` at local commit `e510320`. It has uncommitted changes to `compose.yaml` and untracked acceptance/remediation reports plus local OpenCode configuration. The local branch is eight commits behind `origin/fix/p0-production-hardening`. Preserve these changes.
+- `PENTAGON-RC-LOCAL` is a linked Git worktree of that same repository, detached at `7287dd9a57cfab105a9e4a98fa3a2460b73c22a5`.
+- The temporary OpenCode checkout `/private/var/folders/.../opencode/pentagon-rc` is another linked worktree of the same repository at the same commit, with branch `release/1.0.0-rc.1`.
+- `/private/var/folders/.../opencode/pentagon-release` is another existing worktree at commit `2f0a33c`, branch `release/closure-evidence`.
+- `PENTAGON_MASTER` is not a Git working tree.
+- GitHub ancestry comparison shows the release candidate commit is 52 commits ahead of `main`. Remote `fix/p0-production-hardening` is 12 commits ahead of `main`; the release candidate and P0 branch have diverged from their shared `main` ancestor.
+- The earlier `feat/roy-ai-gateway-integration` branch is documentation-only and based on `main`. To avoid implementing against the wrong application baseline, a separate `feat/roy-ai-gateway-integration-rc1` branch was created from the exact RC commit `7287dd9a57cfab105a9e4a98fa3a2460b73c22a5`. It currently adds this architecture document only.
+- A bounded search of the Mac home directory did not locate a local `roy-ai-platform` or `roy-ai-gateway` checkout. The Railway deployment remains the only confirmed live gateway instance.
+
+**Implementation base:** the RC-aligned branch above. Do not merge the P0 branch, rebase the RC, change the dirty primary checkout, reuse the temporary OpenCode worktree, or mutate either running PENTAGON environment as part of this integration discovery.
 
 ## 1. Architecture decision
 
