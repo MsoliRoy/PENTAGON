@@ -17,10 +17,8 @@ fi
 
 umask 077
 {
-  printf 'ENVIRONMENT=development\n'
-  printf 'PENTAGON_API_PORT=8500\n'
-  printf 'PENTAGON_WEB_PORT=3500\n'
-  printf 'PENTAGON_DB_PORT=5543\n'
+  printf 'PENTAGON_WORKER_NETWORK=pentagon-local_worker_plane\n'
+  printf 'PENTAGON_API_BASE_URL=http://api:8000/api/v1\n'
   printf 'PENTAGON_WORKER_TOKEN=\n'
   printf 'PENTAGON_MODEL_PROVIDER=roy_ai_gateway\n'
   printf 'PENTAGON_GATEWAY_BASE_URL=http://roy-ai-gateway:8080\n'
@@ -36,6 +34,6 @@ umask 077
 chmod 600 "$ENV_FILE"
 
 echo "Created $ENV_FILE with local-only credentials (mode 0600)."
-echo "The PENTAGON worker token was left blank deliberately."
-echo "After issuing a dedicated local worker token in PENTAGON, add it to PENTAGON_WORKER_TOKEN."
-echo "Do not reuse the Railway staging or production gateway keys."
+echo "PENTAGON_WORKER_TOKEN is blank deliberately."
+echo "Add a dedicated local worker token from the pentagon-local PENTAGON workspace before starting worker."
+echo "Do not reuse Railway staging or production credentials."
