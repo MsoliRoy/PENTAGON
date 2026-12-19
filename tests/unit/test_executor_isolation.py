@@ -92,7 +92,8 @@ async def test_disposable_child_gets_limits_and_no_control_plane_credential() ->
             "line=next(x for x in status.splitlines() if x.startswith('NoNewPrivs:')); "
             "print(json.dumps({'ok':True,'output':{"
             "'token_present':bool(os.getenv('PENTAGON_WORKER_TOKEN')),"
-            "'api_url_present':bool(os.getenv('PENTAGON_API_BASE_URL')),"
+            "'api_url_present':bool(os.getenv('PENTAGON_API_BASE_URL')),'
+            "'gateway_key_present':bool(os.getenv('PENTAGON_GATEWAY_API_KEY')),"
             "'no_new_privileges':line.split(':',1)[1].strip(),"
             "'memory':resource.getrlimit(resource.RLIMIT_AS)[0],"
             "'file_size':resource.getrlimit(resource.RLIMIT_FSIZE)[0],"
@@ -105,6 +106,7 @@ async def test_disposable_child_gets_limits_and_no_control_plane_credential() ->
 
     assert output["token_present"] is False
     assert output["api_url_present"] is False
+    assert output["gateway_key_present"] is False
     assert output["no_new_privileges"] == "1"
     assert output["memory"] == 512 * 1024 * 1024
     assert output["file_size"] == 0
