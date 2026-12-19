@@ -253,3 +253,40 @@ async def test_gateway_provider_rejects_missing_usage_metadata() -> None:
 
     assert error.value.code == "gateway_invalid_response"
     assert error.value.retryable is False
+
+
+
+@pytest.mark.asyncio
+async def test_gateway_provider_bounds_streamed_response_body() -> None:
+    async def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"x" * (64 * 1024 + 1))
+
+    provider = GatewayProvider(
+        base_url="http://roy-ai-gateway:8080",
+        model_name="local/qwen2.5:0.5b",
+        api_key="local-pentagon-key-" + ("x" * 40),
+        transport=httpx.MockTransport(handler),
+    )
+    with pytest.raises(ProviderError) as error:
+        await provider.generate({"instruction": "Synthetic request."})
+
+    assert error.value.code == "gateway_response_too_large"
+    assert error.value.retryable is False
+
+
+@pytest.mark.asyncio
+async def test_gateway_provider_maps_connect_timeout() -> None:
+    async def handler(_: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("synthetic timeout")
+
+    provider = GatewayProvider(
+        base_url="http://roy-ai-gateway:8080",
+        model_name="local/qwen2.5:0.5b",
+        api_key="local-pentagon-key-" + ("x" * 40),
+        transport=httpx.MockTransport(handler),
+    )
+    with pytest.raises(ProviderError) as error:
+        await provider.generate({"instruction": "Synthetic request."})
+
+    assert error.value.code == "gateway_timeout"
+    assert error.value.retryable is True
