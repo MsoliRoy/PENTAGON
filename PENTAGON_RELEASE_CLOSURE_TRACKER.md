@@ -80,11 +80,11 @@ complete. A finding blocks release while `Critical`/`High` and open.
 | CONN-03 | Low | registry "active boundary" is decorative | OPEN | see review |
 | CONN-04 | Low | GitHub client no rate-limit/Retry-After | OPEN | see review |
 | CONN-05 | Info | provider-read audit uses random resource_id | OPEN | see review |
-| P0-DB-01 | Medium | `authenticate_user` returns password_hash to pentagon_app | OPEN | move verify into DB or risk-accept |
-| P0-DB-02 | Low | `pentagon_migrator` is superuser (FORCE RLS moot) | OPEN | de-superuser migrator |
+| P0-DB-01 | Medium | `authenticate_user` returns password_hash to pentagon_app | RISK-ACCEPTED | Argon2id; runtime role already app's trusted DB role; no unauthenticated path; revisit if in-DB Argon2 available |
+| P0-DB-02 | Low | `pentagon_migrator` is superuser (FORCE RLS moot) | OPEN | de-superuser migrator (ops/migration change) |
 | P0-DB-03 | Info | RLS tenant-scoped but not membership-aware on content tables | OPEN | membership-aware policies |
-| P0-DB-04 | Low | unused DELETE grant on passkey_credentials | OPEN | drop DELETE grant |
-| P0-DB-05 | Info | 3 credential tables ENABLED-only (no FORCE) | OPEN | add FORCE + comment |
+| P0-DB-04 | Low | unused DELETE grant on passkey_credentials | **FIXED** | migration `0016` (REVOKE DELETE) |
+| P0-DB-05 | Info | 3 credential tables ENABLED-only (no FORCE) | **FIXED** | migration `0016` (FORCE RLS) |
 | P0-DB-06 | Info | revision/docstring drift + placeholder alembic URL | OPEN | align IDs, strip URL |
 | P0-DB-07 | Info | tenant GUC locality depends on is_local=true | OPEN | pool reset hook |
 | AUTH-01 | Low | login timing oracle / email enumeration | OPEN | dummy Argon2 + per-IP limit |
