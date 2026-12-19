@@ -80,6 +80,22 @@ complete. A finding blocks release while `Critical`/`High` and open.
 | CONN-03 | Low | registry "active boundary" is decorative | OPEN | see review |
 | CONN-04 | Low | GitHub client no rate-limit/Retry-After | OPEN | see review |
 | CONN-05 | Info | provider-read audit uses random resource_id | OPEN | see review |
+| P0-DB-01 | Medium | `authenticate_user` returns password_hash to pentagon_app | OPEN | move verify into DB or risk-accept |
+| P0-DB-02 | Low | `pentagon_migrator` is superuser (FORCE RLS moot) | OPEN | de-superuser migrator |
+| P0-DB-03 | Info | RLS tenant-scoped but not membership-aware on content tables | OPEN | membership-aware policies |
+| P0-DB-04 | Low | unused DELETE grant on passkey_credentials | OPEN | drop DELETE grant |
+| P0-DB-05 | Info | 3 credential tables ENABLED-only (no FORCE) | OPEN | add FORCE + comment |
+| P0-DB-06 | Info | revision/docstring drift + placeholder alembic URL | OPEN | align IDs, strip URL |
+| P0-DB-07 | Info | tenant GUC locality depends on is_local=true | OPEN | pool reset hook |
+| AUTH-01 | Low | login timing oracle / email enumeration | OPEN | dummy Argon2 + per-IP limit |
+| AUTH-02 | Medium | `/auth/reauth` password check unthrottled | OPEN | route through account throttle |
+| AUTH-03 | Low | org role consulted in workspace cancel authz | OPEN | derive from workspace_role |
+| AUTH-04 | Low | `audit.read` on viewer not member (inversion) | OPEN | add to member |
+| AUTH-05 | Info | `organisation.manage`/`workspace.manage` unenforced | OPEN | implement or drop |
+| AUTH-06 | Info | JWT key doubles as HMAC pepper | OPEN | dedicated hmac_pepper |
+| AUTH-07 | Low | no per-IP login rate limit | OPEN | add per-IP axis |
+
+> Note: the database review was performed against the working-tree `e510320` (the PR #21 source) because its environment had no git/DB tooling; the exact `30a5b9a` RC delta is unverified by that agent and must be re-checked at the final SHA.
 
 ## 6. Release gates
 
@@ -87,9 +103,9 @@ complete. A finding blocks release while `Critical`/`High` and open.
 |---|---|---|
 | Repository consistency | VERIFIED | section 1–2 above |
 | PR dependency integration | PENDING | PR #29 not merged |
-| Database & RLS security | IN REVIEW | security-review agent |
-| Identity & authentication | IN REVIEW | security-review agent |
-| Connector security | IN REVIEW | security-review agent |
+| Database & RLS security | REVIEWED (AI) | no Critical/High; 2 Medium + defense-in-depth |
+| Identity & authentication | REVIEWED (AI) | no Critical/High; AUTH-02 Medium |
+| Connector security | REVIEWED (AI) | CONN-01 High (workspace binding) |
 | Workspace isolation | PENDING | PR #29 |
 | Backend regression | PENDING | |
 | Frontend regression | PENDING | |
