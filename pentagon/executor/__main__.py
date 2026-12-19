@@ -39,7 +39,9 @@ def main() -> None:
         timeout_seconds=15,
     )
     if settings.model_provider == "roy_ai_gateway":
-        assert settings.gateway_api_key is not None
+        if settings.gateway_api_key is None:
+            logging.critical("Gateway credential is missing; refusing to start.")
+            raise SystemExit(2)
         provider = GatewayProvider(
             base_url=settings.gateway_base_url,
             model_name=settings.gateway_model_name,
