@@ -1,0 +1,124 @@
+services:
+  roy-ai-gateway:
+    build:
+      context: ../../roy-ai-platform/gateway
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      OXCART_API_KEY: \${LOCAL_OXCART_API_KEY:?Run scripts/setup-local-gateway-integration.sh}
+      EVA_API_KEY: \${LOCAL_EVA_API_KEY:?Run scripts/setup-local-gateway-integration.sh}
+      PENTAGON_API_KEY: \${PENTAGON_GATEWAY_API_KEY:?Run scripts/setup-local-gateway-integration.sh}
+      HANAWI_API_KEY: \${LOCAL_HANAWI_API_KEY:?Run scripts/setup-local-gateway-integration.sh}
+      ROY_AI_ADMIN_KEY: \${LOCAL_ROY_AI_ADMIN_KEY:?Run scripts/setup-local-gateway-integration.sh}
+      OLLAMA_BASE_URL: http://ollama:11434
+      GOVERNANCE_DB: /data/governance.sqlite3
+      GOVERNANCE_BACKUP_DIR: /data/backups
+      OPENAI_ENABLED: "false"
+      ANTHROPIC_ENABLED: "false"
+      OPENAI_ALLOWED_APPS: ""
+      ANTHROPIC_ALLOWED_APPS: ""
+    volumes:
+      - local_gateway_data:/data
+    expose: ["8080"]
+    cpus: 0.50
+    mem_limit: 384m
+    pids_limit: 64
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      ollama:
+        condition: service_healthy
+    networks: [gateway_peer, gateway_inference]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+  ollama:
+    image: \${LOCAL_OLLAMA_IMAGE:-ollama/ollama:latest}
+    restart: unless-stopped
+    init: true
+    volumes:
+      - local_ollama_data:/root/.ollama
+    environment:
+      OLLAMA_HOST: "0.0.0.0:11434"
+      OLLAMA_KEEP_ALIVE: "2m"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+    cpus: 2.0
+    mem_limit: 2g
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    networks: [gateway_inference]
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  ollama-model-bootstrap:
+    image: \${LOCAL_OLLAMA_IMAGE:-ollama/ollama:latest}
+    profiles: ["model-bootstrap"]
+    restart: "no"
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-lc"]
+    command:
+      - |
+        for attempt in $(seq 1 60); do
+          if ollama list >/dev/null 2>&1; then
+            break
+          fi
+          sleep 2
+        done
+        ollama pull qwen2.5:0.5b
+    depends_on:
+      ollama:
+        condition: service_healthy
+    networks: [gateway_inference, bootstrap_egress]
+
+  worker:
+    environment:
+      PENTAGON_MODEL_PROVIDER: \${PENTAGON_MODEL_PROVIDER:-roy_ai_gateway}
+      PENTAGON_GATEWAY_BASE_URL: \${PENTAGON_GATEWAY_BASE_URL:-http://roy-ai-gateway:8080}
+      PENTAGON_GATEWAY_API_KEY: \${PENTAGON_GATEWAY_API_KEY:?Run scripts/setup-local-gateway-integration.sh}
+      PENTAGON_GATEWAY_MODEL_NAME: \${PENTAGON_GATEWAY_MODEL_NAME:-local/qwen2.5:0.5b}
+      PENTAGON_GATEWAY_MAX_OUTPUT_TOKENS: \${PENTAGON_GATEWAY_MAX_OUTPUT_TOKENS:-256}
+    depends_on:
+      roy-ai-gateway:
+        condition: service_healthy
+    networks: [worker_plane, gateway_peer]
+
+networks:
+  gateway_peer:
+    name: pentagon_gateway_integration_peer
+    internal: true
+  gateway_inference:
+    name: pentagon_gateway_integration_inference
+    internal: true
+  bootstrap_egress:
+    name: pentagon_gateway_model_bootstrap_egress
+
+volumes:
+  local_gateway_data:
+    name: pentagon_gateway_integration_data
+  local_ollama_data:
+    name: pentagon_gateway_integration_ollama_data
