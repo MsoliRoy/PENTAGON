@@ -9,6 +9,7 @@ venv/
 .env
 .env.*
 !.env.example
+!.env.gateway.local.example
 *.egg-info/
 dist/
 build/
