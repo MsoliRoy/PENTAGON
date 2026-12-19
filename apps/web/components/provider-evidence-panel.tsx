@@ -114,12 +114,18 @@ export function ProviderEvidencePanel() {
           if (active) setGithub(body);
         } else if (active) {
           setGithub(null);
+          if (githubResponse.status === 403) {
+            setError("Provider evidence requires workspace owner/admin permission and recent passkey verification.");
+          }
         }
         if (oxcartResponse.ok) {
           const body = (await oxcartResponse.json()) as OxcartStatus;
           if (active) setOxcart(body);
         } else if (active) {
           setOxcart(null);
+          if (oxcartResponse.status === 403) {
+            setError("Provider evidence requires workspace owner/admin permission and recent passkey verification.");
+          }
         }
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : "Provider status is unavailable.");
@@ -176,7 +182,7 @@ export function ProviderEvidencePanel() {
   }
 
   if (loading) return <div className="module-loading">Checking provider boundaries…</div>;
-  if (!github && !oxcart) return null;
+  if (!github && !oxcart && !error) return null;
 
   return (
     <section className="workspace-module">

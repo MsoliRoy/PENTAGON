@@ -100,6 +100,7 @@ class Settings(BaseSettings):
     pentagon_github_installation_id: str | None = None
     pentagon_github_app_private_key: SecretStr | None = None
     pentagon_github_allowed_repositories: str = ""
+    pentagon_github_workspace_id: UUID | None = None
     pentagon_github_timeout_seconds: int = Field(default=10, ge=2, le=30)
     # One explicit PENTAGON workspace is mapped to one OXCART tenant/client.
     pentagon_oxcart_base_url: str | None = None
@@ -202,6 +203,11 @@ class Settings(BaseSettings):
     def empty_github_identifiers_are_unset(cls, value: str | None) -> str | None:
         return None if value == "" else value
 
+    @field_validator("pentagon_github_workspace_id", mode="before")
+    @classmethod
+    def empty_github_workspace_is_unset(cls, value: object) -> object:
+        return None if value == "" else value
+
     @field_validator("pentagon_github_app_private_key", mode="before")
     @classmethod
     def empty_github_private_key_is_unset(cls, value: object) -> object:
@@ -226,6 +232,7 @@ class Settings(BaseSettings):
             and self.pentagon_github_app_private_key
             and self.pentagon_github_app_private_key.get_secret_value().strip()
             and self.pentagon_github_repository_list
+            and self.pentagon_github_workspace_id
         )
 
     @model_validator(mode="after")
@@ -251,11 +258,12 @@ class Settings(BaseSettings):
                 self.pentagon_github_app_private_key is not None
                 and bool(self.pentagon_github_app_private_key.get_secret_value().strip()),
                 self.pentagon_github_allowed_repositories,
+                self.pentagon_github_workspace_id,
             )
         )
         if github_values_present and not self.pentagon_github_configured:
             raise ValueError(
-                "GitHub App configuration requires an App ID, installation ID, private key and explicit repository allowlist."
+                "GitHub App configuration requires an App ID, installation ID, private key, explicit repository allowlist and one PENTAGON workspace UUID."
             )
         if environment == "production":
             secret = self.jwt_secret_key.get_secret_value()

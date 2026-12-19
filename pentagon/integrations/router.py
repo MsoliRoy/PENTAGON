@@ -70,6 +70,13 @@ async def _require_active_boundary(
             detail="Integration not found.",
         )
 
+def _require_github_workspace(context: RequestContext) -> None:
+    approved_workspace = settings.pentagon_github_workspace_id
+    if approved_workspace is not None and context.workspace_id != approved_workspace:
+        # Do not disclose which workspace owns the configured GitHub App identity.
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found.")
+
+
 def _require_oxcart_workspace(context: RequestContext) -> None:
     approved_workspace = settings.pentagon_oxcart_workspace_id
     if approved_workspace is not None and context.workspace_id != approved_workspace:
@@ -286,6 +293,7 @@ async def get_github_connection_status(
     context: RequestContext = Depends(require_permission("integration.github.read")),
     session: AsyncSession = Depends(get_session),
 ) -> GitHubConnectionStatusRead:
+    _require_github_workspace(context)
     configured = settings.pentagon_github_configured
     active = await _active_boundary(session, context, "github-readonly")
     boundary_active = bool(active and active.service_identity and active.secret_reference)
@@ -318,6 +326,7 @@ async def list_github_pull_requests(
     session: AsyncSession = Depends(get_session),
 ) -> GitHubPullRequestsRead:
     repository = f"{owner}/{repo}"
+    _require_github_workspace(context)
     await _require_active_boundary(session, context, "github-readonly")
     client = _github_client()
     try:
@@ -355,6 +364,7 @@ async def list_github_workflow_runs(
     session: AsyncSession = Depends(get_session),
 ) -> GitHubWorkflowRunsRead:
     repository = f"{owner}/{repo}"
+    _require_github_workspace(context)
     await _require_active_boundary(session, context, "github-readonly")
     client = _github_client()
     try:
