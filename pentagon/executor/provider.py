@@ -283,7 +283,8 @@ class GatewayProvider:
                 follow_redirects=False,
                 transport=self.transport,
             ) as client:
-                response = await client.post(
+                async with client.stream(
+                    "POST",
                     self.base_url + "/v1/chat/completions",
                     headers={
                         "Authorization": f"Bearer {self.api_key}",
@@ -291,29 +292,34 @@ class GatewayProvider:
                         "Content-Type": "application/json",
                     },
                     json=request_body,
-                )
+                ) as response:
+                    if response.status_code == 401:
+                        raise ProviderError("gateway_authentication_failed", False)
+                    if response.status_code == 403:
+                        raise ProviderError("gateway_policy_rejected", False)
+                    if response.status_code == 413:
+                        raise ProviderError("gateway_prompt_too_large", False)
+                    if response.status_code == 429:
+                        raise ProviderError("gateway_rate_limited", True)
+                    if response.status_code >= 500:
+                        raise ProviderError("gateway_unavailable", True)
+                    if response.status_code != 200:
+                        raise ProviderError("gateway_request_rejected", False)
+
+                    response_bytes = bytearray()
+                    async for chunk in response.aiter_bytes():
+                        if len(response_bytes) + len(chunk) > self._MAX_RESPONSE_BYTES:
+                            raise ProviderError("gateway_response_too_large", False)
+                        response_bytes.extend(chunk)
+        except ProviderError:
+            raise
         except httpx.TimeoutException:
             raise ProviderError("gateway_timeout", True) from None
         except httpx.RequestError:
             raise ProviderError("gateway_unavailable", True) from None
 
-        if response.status_code == 401:
-            raise ProviderError("gateway_authentication_failed", False)
-        if response.status_code == 403:
-            raise ProviderError("gateway_policy_rejected", False)
-        if response.status_code == 413:
-            raise ProviderError("gateway_prompt_too_large", False)
-        if response.status_code == 429:
-            raise ProviderError("gateway_rate_limited", True)
-        if response.status_code >= 500:
-            raise ProviderError("gateway_unavailable", True)
-        if response.status_code >= 400:
-            raise ProviderError("gateway_request_rejected", False)
-        if len(response.content) > self._MAX_RESPONSE_BYTES:
-            raise ProviderError("gateway_response_too_large", False)
-
         try:
-            response_body = response.json()
+            response_body = json.loads(response_bytes)
             choices = response_body["choices"]
             if not isinstance(choices, list) or not choices:
                 raise ValueError("Missing completion choice.")
