@@ -1,5 +1,5 @@
 from datetime import UTC, datetime, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import jwt
 from fastapi import Depends, Header, HTTPException, Request, status
@@ -18,7 +18,11 @@ from pentagon.identity.models import (
     Workspace,
     WorkspaceMembership,
 )
-from pentagon.identity.permissions import has_permission, permissions_for_roles
+from pentagon.identity.permissions import (
+    PLATFORM_ADMIN_PERMISSIONS,
+    has_permission,
+    permissions_for_scope,
+)
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -83,6 +87,8 @@ async def resolve_request_context(
     session: AsyncSession,
     organisation_id: UUID,
     workspace_id: UUID,
+    *,
+    correlation_id: str | None = None,
 ) -> RequestContext:
     await _set_user_scope(session, current_user.id)
     org_membership = await session.scalar(
@@ -122,20 +128,25 @@ async def resolve_request_context(
             {"workspace_id": str(workspace_id)},
         )
 
-    roles = {org_membership.role_key, workspace_membership.role_key}
+    permissions = permissions_for_scope(
+        organisation_role=org_membership.role_key,
+        workspace_role=workspace_membership.role_key,
+    )
     if current_user.is_platform_admin:
-        roles.add("platform_admin")
+        permissions = permissions | PLATFORM_ADMIN_PERMISSIONS
     return RequestContext(
         user_id=current_user.id,
         organisation_id=organisation_id,
         workspace_id=workspace_id,
         organisation_role=org_membership.role_key,
         workspace_role=workspace_membership.role_key,
-        permissions=permissions_for_roles(roles),
+        correlation_id=correlation_id or uuid4().hex,
+        permissions=permissions,
     )
 
 
 async def get_request_context(
+    request: Request,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
     organisation_id: str | None = Header(default=None, alias="X-Organisation-ID"),
@@ -153,7 +164,14 @@ async def get_request_context(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid organisation or workspace identifier.",
         ) from None
-    return await resolve_request_context(current_user, session, org_id, ws_id)
+    correlation_id = str(getattr(request.state, "correlation_id", "")) or "unknown"
+    return await resolve_request_context(
+        current_user,
+        session,
+        org_id,
+        ws_id,
+        correlation_id=correlation_id,
+    )
 
 
 def require_permission(permission: str):
@@ -171,6 +189,9 @@ def require_permission(permission: str):
             "agent.run.worker_manage",
             "foresight.worker.manage",
             "foresight.run.reconcile",
+            "integration.manage",
+            "integration.github.read",
+            "integration.oxcart.read",
         }
         if settings.require_mfa_for_sensitive_actions and permission in sensitive_permissions:
             session_id = getattr(request.state, "auth_session_id", None)

@@ -38,11 +38,13 @@ export async function POST() {
       body: JSON.stringify({ refresh_token: refreshToken }),
       cache: "no-store",
     });
+    const correlationId = upstream.headers.get("x-correlation-id");
+    const passthrough = correlationId ? { "X-Correlation-ID": correlationId } : undefined;
     if (upstream.status === 401) {
-      return clearAuth(NextResponse.json({ message: "Session expired. Sign in again." }, { status: 401 }));
+      return clearAuth(NextResponse.json({ message: "Session expired. Sign in again." }, { status: 401, headers: passthrough }));
     }
     if (!upstream.ok) {
-      return NextResponse.json({ message: "Session refresh is temporarily unavailable." }, { status: 502 });
+      return NextResponse.json({ message: "Session refresh is temporarily unavailable." }, { status: 502, headers: passthrough });
     }
 
     const token = (await upstream.json()) as TokenResponse;

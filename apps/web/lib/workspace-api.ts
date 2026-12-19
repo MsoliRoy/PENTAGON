@@ -135,11 +135,15 @@ export async function proxyWorkspaceApi(request: Request, apiPath: string): Prom
     }
 
     const responseBody = await upstream.text();
+    const correlationId = upstream.headers.get("x-correlation-id");
+    const retryAfter = upstream.headers.get("retry-after");
     const response = new NextResponse(responseBody, {
       status: upstream.status,
       headers: {
         "Content-Type": upstream.headers.get("content-type") ?? "application/json",
         "Cache-Control": "no-store",
+        ...(correlationId ? { "X-Correlation-ID": correlationId } : {}),
+        ...(retryAfter ? { "Retry-After": retryAfter } : {}),
       },
     });
     if (rotated) attachRotatedCookies(response, rotated);
