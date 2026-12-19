@@ -1,6 +1,6 @@
 # Roy AI Gateway Integration — PENTAGON
 
-**Status:** Discovery complete; staging implementation gated on runtime evidence  
+**Status:** Repository discovery complete; Railway staging gateway verified; local Docker runtime discovery and implementation remain  
 **Target branch:** `feat/roy-ai-gateway-integration`  
 **Repositories:** `MsoliRoy/PENTAGON`, `MsoliRoy/roy-ai-platform`  
 **Deployment scope:** Staging only  
@@ -12,7 +12,7 @@ PENTAGON already has a provider abstraction and an isolated advisory execution p
 
 The integration is feasible without redesigning the PENTAGON run-control plane. The key engineering constraint is credential separation: the long-lived worker supervisor may hold a dedicated gateway credential, but the disposable child process must not receive that credential, the PENTAGON worker credential, or the control-plane API credential. A supervisor-mediated inference bridge is required before using the gateway from the child execution boundary.
 
-No live runtime connectivity, gateway health, credential validity, active network membership, or staging deployment was verified from GitHub repository evidence. These remain runtime discovery tasks; repository configuration is not proof of deployed state.
+Railway runtime discovery confirms that `ROY-AI-GATEWAY` has a live `staging` environment. The `roy-ai-gateway` service is online in `iad` with one running replica, zero recent failures, no active Railway warnings/criticals, and no pending Railway changes. Its Railway service domain is `roy-ai-gateway-staging.up.railway.app`, routing to container port `8080`. The service has a 500 MB persistent governance volume mounted at `/data`. The Railway variable-name inventory includes `PENTAGON_API_KEY`, but the connected Railway integration redacts values; key non-emptiness, validity and correspondence to the PENTAGON application policy have not been verified. PENTAGON itself runs in Docker on the user's Mac, not as a Railway service. Container health, local Compose project, worker status and outbound reachability from the Mac remain to be verified.
 
 ## 2. Repository evidence
 
@@ -80,7 +80,7 @@ Relevant files:
 | Application identity | PENTAGON identity is registered | Reuse it; do not create a second identity |
 | Credential boundary | Child currently receives model endpoint config only | Keep gateway key in supervisor; never pass it to child |
 | Process isolation | Disposable child is a fixed trusted model operation, not hostile-code isolation | Preserve the existing isolation guarantees |
-| Network | PENTAGON worker currently has only internal `worker_plane`; gateway is on `roy-ai-applications` | Design a dedicated private peer network; do not attach the whole PENTAGON stack to the gateway network |
+| Network | PENTAGON runs in Docker on macOS; gateway runs on Railway staging | PENTAGON makes outbound HTTPS requests to the Railway service domain. Railway private DNS is not available to the Mac container. |
 | Model policy | PENTAGON policy allows only legacy local alias | Keep local alias as staging baseline; do not enable cloud aliases in this change |
 | Output budget | Gateway current output ceiling is 256 tokens, PENTAGON worker default is 1,024 | Resolve by an explicit staging policy change only after workload/quality testing |
 | Streaming | External streaming unsupported; current worker uses non-streaming output | Use non-streaming requests |
@@ -93,30 +93,40 @@ Relevant files:
 2. The supervisor owns a separate, PENTAGON-specific Roy AI Gateway credential loaded from a protected runtime secret.
 3. The disposable child sends a bounded inference request to a supervisor-mediated local IPC bridge. The child receives neither the gateway credential nor the control-plane credential/API URL.
 4. The supervisor validates the request shape, fixed endpoint, model alias allowlist, size limits and data-classification policy before making the gateway request.
-5. The supervisor calls the private gateway endpoint using the PENTAGON application identity.
+5. The supervisor calls the fixed Railway HTTPS endpoint (`https://roy-ai-gateway-staging.up.railway.app`) using the PENTAGON application identity and a bearer credential held only by the supervisor.
 6. Gateway response content and usage metadata are returned to the child over the bounded IPC channel; the child validates the strict advisory schema and emits the existing result envelope.
 7. The supervisor submits the accepted result through the existing PENTAGON control-plane client.
 8. Existing approval, workspace scope, run leases, cancellation, retry, audit and token settlement remain authoritative.
 
 The IPC bridge must not become a general-purpose HTTP proxy. It must expose only the fixed inference operation, fixed gateway destination, bounded payload, explicit model alias allowlist and non-streaming request contract.
 
-## 5. Network design
+## 5. Network and transport design
 
-Do not attach the API, web, database or simulation worker to the gateway's application network.
+The deployment topology is split across two environments:
 
-Preferred staging topology:
+- PENTAGON advisory worker and disposable child run in Docker on the user's Mac.
+- Roy AI Gateway runs as a Railway service in the `ROY-AI-GATEWAY` project's `staging` environment, in region `iad`.
 
-- Create a dedicated, non-public Docker bridge network for PENTAGON-to-gateway inference.
-- Attach only the Roy AI Gateway container and the PENTAGON advisory worker to that network.
-- Keep Ollama on `roy-ai-inference-private` only.
-- Keep the PENTAGON worker on its existing internal `worker_plane` as well as the dedicated gateway peer network.
-- Do not publish the gateway or Ollama ports.
-- Use a private gateway service alias and validate DNS/service discovery from the worker container.
-- Do not use `127.0.0.1:8080` from inside the PENTAGON worker; that address refers to the worker container itself.
-- Do not rely on `host.docker.internal` for the gateway path in staging.
-- Apply an enforceable egress policy where supported; a Docker bridge alone is not destination-level egress filtering.
+Use the Railway-generated HTTPS service domain from the Mac container:
 
-The gateway currently defines its network as an external network named `roy-ai-applications`. A dedicated peer network requires coordinated, staging-only changes to both repositories and the running gateway container. Do not make that change until the live Compose project, network inventory and staging isolation have been verified.
+- Base URL: `https://roy-ai-gateway-staging.up.railway.app`
+- Chat Completions path: `/v1/chat/completions`
+- Models path, for discovery only: `/v1/models`
+
+The Mac Docker container must use outbound HTTPS over the host's internet connection. Do not configure Railway private DNS names, `*.railway.internal`, Docker cross-host bridge networks, `host.docker.internal` as the gateway address, or a second gateway container on the Mac. The Railway private service network is not the transport between a locally hosted Mac container and a Railway service.
+
+Security controls for this public HTTPS route:
+
+- Require TLS certificate verification; never disable HTTPS verification.
+- Send the dedicated PENTAGON bearer key only from the supervisor process.
+- Keep the gateway base URL fixed in trusted runtime configuration; never accept a destination URL from a task, prompt or child process.
+- Do not pass bearer headers, gateway keys, provider keys or the PENTAGON control-plane credential into the disposable child.
+- Apply strict connect/read timeouts, bounded request and response sizes, non-streaming mode, and a narrow model alias allowlist.
+- Keep provider credentials and cloud-provider enablement inside Roy AI Gateway. Do not enable cloud providers as part of this integration.
+- Keep health and model discovery endpoints free of secrets; do not print environment variable values in diagnostics.
+- Treat the Railway-generated service domain as internet-reachable. Authentication is mandatory; do not describe this endpoint as private networking.
+
+A public HTTPS route is acceptable for this controlled staging integration. A private overlay (for example, a managed VPN) can be considered later if the threat model requires network-level access restriction; it is not a prerequisite for this integration and must not be introduced as an unreviewed infrastructure dependency.
 
 ## 6. Cloud policy
 
@@ -130,7 +140,7 @@ The current gateway classification header is caller-attested and is not content-
 - Add a bounded local IPC request/response protocol.
 - Keep gateway credentials exclusively in supervisor memory.
 - Validate JSON shape, body size, model alias and non-streaming mode.
-- Restrict destination to the configured private gateway service.
+- Restrict destination to the single configured Railway HTTPS origin and fixed API path.
 - Enforce connection/read timeouts and bounded response size.
 - Close the IPC listener and client connections on cancellation/shutdown.
 - Never log prompt, response, bearer credential or secret values.
@@ -146,7 +156,7 @@ The current gateway classification header is caller-attested and is not content-
 ### WP3 — Configuration and secret handling
 - Add explicit gateway base URL, logical alias and secret settings.
 - Keep the gateway credential in a dedicated runtime secret file/secret manager.
-- Do not add credential values to `.env.example`, GitHub Actions logs, test fixtures or repository history.
+- Do not add credential values to `.env.example`, GitHub Actions logs, test fixtures or repository history. Inject the key only into the trusted worker supervisor container/process.
 - Validate configuration at startup and fail closed when staging gateway mode is selected but required settings are absent.
 - Keep the Ollama adapter as an explicit reversible mode, not an implicit fallback.
 
@@ -167,21 +177,23 @@ The current gateway classification header is caller-attested and is not content-
 - Perform staging-only end-to-end inference using synthetic, non-sensitive content.
 - Reconcile gateway and PENTAGON usage records for the same test run.
 
-## 8. Runtime discovery required before staging deployment
+## 8. Runtime discovery required before local staging validation
 
-Repository inspection cannot verify the live host. Before changing networks or starting a worker, collect the following read-only evidence from SV1:
+Railway discovery is complete for the gateway service. Before changing PENTAGON code or starting an advisory worker, collect read-only evidence from the Mac:
 
-- Current PENTAGON and Roy AI Gateway Compose project names and working directories.
-- Container names, image tags/digests, health state and restart counts.
-- Existing Docker network names, drivers, internal flags and attached container names.
-- Gateway `/health` status from the host and from an authorised internal test path.
-- Gateway version and enabled model aliases without querying or printing credentials.
-- Whether the deployed gateway has a separate staging instance or whether the only instance is shared with development.
-- Whether the PENTAGON application credential exists and is non-empty, checked without printing its value.
-- Whether the staging worker can resolve and reach the private gateway service over the proposed network.
-- Existing worker profile status and whether any advisory run is active.
+- PENTAGON repository working directory, current branch and commit.
+- Docker Compose project and service names; image IDs, health states and restart counts.
+- The actual advisory worker service/profile and whether it is running.
+- Container environment variable **names only**, with secret values suppressed.
+- Current PENTAGON model-provider configuration and whether Ollama is running locally.
+- Whether an advisory run is active; do not disrupt in-flight runs.
+- Whether the Mac host can reach `https://roy-ai-gateway-staging.up.railway.app/health`.
+- Whether the worker container can reach the same HTTPS health endpoint using its normal outbound networking.
+- Confirm gateway authentication with a dedicated non-production PENTAGON credential without printing the value or sending it to the child process.
+- Confirm the Railway PENTAGON policy, allowed model alias and output cap are compatible with a representative synthetic test.
+- Confirm no external provider route is enabled for PENTAGON.
 
-Do not run `docker compose up`, rebuild, restart, rotate credentials, modify firewall rules or edit server-local environment files as part of this discovery step.
+Do not restart containers, alter Compose networking, change production configuration, rotate credentials, enable external providers or deploy any change during this discovery step. The Railway service is already deployed; the next deployment target is the local Mac PENTAGON feature branch and controlled staging test, not a Railway PENTAGON service.
 
 ## 9. Release gates
 
@@ -192,8 +204,8 @@ The staging integration is accepted only when:
 - The gateway sees the PENTAGON application identity.
 - Only the explicitly approved local model alias is available.
 - No cloud provider route is enabled or exposed to PENTAGON.
-- The gateway is reachable only over the intended private network.
-- The API, web, database and simulation worker are not attached to the gateway peer network.
+- The worker reaches only the fixed Railway HTTPS origin for gateway inference; no arbitrary proxy or destination is possible.
+- TLS verification is enabled and the gateway key remains supervisor-only.
 - Existing workspace authorization, approval, lease, cancellation and audit behavior passes regression tests.
 - Token counts reconcile between gateway audit and PENTAGON per-run usage.
 - Staging smoke tests pass with synthetic data.
@@ -208,4 +220,4 @@ The staging integration is accepted only when:
 **Deployment status:** No staging or production service changed.  
 **Cloud status:** Disabled; no external provider activation performed.
 
-Next: complete read-only SV1 runtime discovery and confirm whether a genuinely isolated staging gateway deployment exists. Then implement WP1–WP3 on this feature branch, add mocked tests, and only after CI and review prepare the staging-only network/deployment change.
+Next: complete read-only Docker-on-Mac discovery, verify authenticated HTTPS connectivity to the existing Railway staging gateway, and confirm the PENTAGON key/policy contract. Then implement WP1–WP3 on this feature branch, add mocked tests, and run a synthetic end-to-end staging test without changing the Railway deployment or enabling cloud providers.
