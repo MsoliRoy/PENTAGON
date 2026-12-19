@@ -1,12 +1,10 @@
 # PENTAGON 1.0.0-rc.1 — Release Candidate Manifest
 
-**Candidate status:** HOLD — candidate CI passed; release acceptance incomplete  
+**Candidate status:** HOLD — security remediation integrated; independent review deferred by owner decision; operational acceptance incomplete  
 **Candidate branch:** `release/1.0.0-rc.1`  
-**Validated application code commit:** `7287dd9a57cfab105a9e4a98fa3a2460b73c22a5`  
-**Release manifest:** updated after local acceptance evidence; documentation-only change pending its own CI run  
-**Candidate base:** Executive Desk integration head `dec60f3bc31a5c2b3a1bcc3dbfd96c55c576afbd`  
+**Validated application code commit:** `b117bf6` (integrated remediation head)  
 **Canonical main baseline:** `57bd533996ad03aff6cda30d23cdbdcb8efdb862`  
-**Prepared:** 17 December 2026  
+**Prepared:** 19 December 2026  
 **Production deployment:** Not authorised
 
 ## 1. Candidate scope
@@ -62,10 +60,10 @@ CI success closes the candidate-head CI gate only. It does not substitute for in
 
 ## 4. Mandatory blockers — do not release while open
 
-1. **Independent security/database review of P0 hardening.** PR #21 has no independent review submission or review threads recorded at the latest check. Scope includes database-role bootstrap, runtime/migrator separation, tenant RBAC, production configuration and audit controls.
-2. **Independent connector security review.** PR #23 has no independent review submission or review threads recorded at the latest check. Review must cover GitHub App credential handling, explicit workspace binding, repository allowlist, provider scopes, OXCART tenant mapping, response bounds and audit evidence.
-3. **Dependency integration.** PRs #21–#24 remain open and have not been merged into the authoritative integration line. PR #24 is stacked on the connector branch. The release snapshot does not prove those PRs have been formally accepted.
-4. **User-journey acceptance.** Operator-reported local sign-in and interactive application use passed on the tested release candidate on 19 December 2026. The full acceptance matrix remains outstanding: permitted and denied roles, workspace switching, objective creation, approvals, audit traceability, integration evidence and error/empty states need explicit evidence.
+1. **Independent security/database review of P0 hardening (PR #21).** DEFERRED by owner decision on 19 December 2026 — no eligible independent reviewer is currently available. An AI adversarial assessment (`PENTAGON_P0_SECURITY_REVIEW.md`) found no Critical/High; the Medium password-hash item is risk-accepted. This gate is NOT marked passed.
+2. **Independent connector security review (PR #23).** DEFERRED by owner decision — no eligible independent reviewer. The AI adversarial assessment (`PENTAGON_CONNECTOR_SECURITY_REVIEW.md`) found one High (workspace binding), now fixed. NOT marked passed.
+3. **Dependency integration.** The workspace-isolation and security-remediation increments are now merged into `release/1.0.0-rc.1` (head `b117bf6`). PRs #21–#24 remain open as GitHub PRs pending the deferred human review.
+4. **User-journey acceptance.** Operator-reported local sign-in and interactive application use passed on 19 December 2026. The full acceptance matrix (roles, denial, workspace switching, approvals, audit, integration evidence, error/empty states) remains outstanding.
 5. **Operational readiness.** Verify TLS, production secrets delivery, rate limiting and credential-stuffing controls, monitoring/alerting, off-host encrypted backups and successful restore.
 6. **Worker isolation and penetration testing.** Arbitrary tool/code execution remains prohibited until an isolated runtime is independently assessed. Complete independent penetration testing and close or formally accept findings.
 7. **Operator acceptance.** Complete installed OpenCode/Claude permission-precedence smoke tests and document results.
@@ -73,10 +71,11 @@ CI success closes the candidate-head CI gate only. It does not substitute for in
 ## 5. Release gates
 
 - **RC assembly:** complete.
-- **Candidate-head CI:** PASS on `1c7e9d3499c56a8fe3e996e260ed271db4ccc8d2`, run `50043889854`.
-- **Security acceptance:** blocked pending independent review of PRs #21 and #23.
-- **Dependency integration:** pending formal acceptance and integration of PRs #21–#24 into the authoritative integration line.
-- **User-journey acceptance:** PARTIAL — operator reports successful sign-in and application interaction locally; full role/workflow acceptance evidence remains outstanding.
+- **Candidate-head CI:** PRIOR pass on `1c7e9d3499c56a8fe3e996e260ed271db4ccc8d2` (run `50043889854`) and `7287dd9a57cfab105a9e4a98fa3a2460b73c22a5` (run `50492914643`); the remediation head `b117bf6` requires a fresh CI run.
+- **Security assessment:** AI adversarial review complete (P0 + connector reports); no Critical; one High (workspace binding) fixed.
+- **Independent review:** DEFERRED by owner decision (no eligible reviewer) — not passed.
+- **Dependency integration:** remediation merged into `release/1.0.0-rc.1` at `b117bf6`.
+- **User-journey acceptance:** PARTIAL — operator-reported local sign-in/interaction; full matrix outstanding.
 - **Operational acceptance:** pending infrastructure, backup/restore, monitoring, TLS and penetration-test evidence.
 - **Release authorisation:** not granted.
 
@@ -120,5 +119,34 @@ The manifest update itself is documentation-only and requires its own branch CI
 confirmation. The application code evidence above remains tied to commit
 `7287dd9a57cfab105a9e4a98fa3a2460b73c22a5`.
 
-**Current verdict:** application code CI passed and local infrastructure/basic
-interactive acceptance passed; NOT READY FOR PRODUCTION and NOT APPROVED FOR RELEASE.
+## 7. Security remediation and regression evidence — 19 December 2026
+
+Adversarial security assessment closed four findings; each is merged into this
+candidate with a regression test. Full local regression at the integrated head
+`b117bf6`:
+
+| Finding | Severity | Fix |
+|---|---|---|
+| CONN-01 GitHub workspace binding absent | High | explicit `PENTAGON_GITHUB_WORKSPACE_ID`, enforced on status/PRs/workflow-runs |
+| CONN-02 OXCART tenant/org not asserted | Medium | expected tenant/organisation fail-closed |
+| AUTH-02 `/auth/reauth` unthrottled | Medium | account-keyed throttle |
+| AUTH-04 `audit.read` inversion | Low | member += audit.read |
+| P0-DB-04 unused DELETE grant | Low | migration `0016` REVOKE |
+| P0-DB-05 credential tables not FORCE RLS | Info | migration `0016` FORCE |
+
+| Check | Result |
+|---|---|
+| `ruff check .` | pass |
+| Backend unit | 125 passed |
+| Backend PostgreSQL integration (fresh DB, migrations 0001–0016) | 10 passed |
+| Mesa worker | 19 passed |
+| Frontend type-check + production build | pass |
+
+Migration head is `0016_security_hardening` (additive, Revises `0015`). No
+migration history was rewritten.
+
+**Current verdict:** security remediation integrated and regression green at
+`b117bf6`; independent review DEFERRED by owner decision; NOT READY FOR
+PRODUCTION and NOT APPROVED FOR RELEASE pending operational acceptance,
+penetration testing, a fresh CI run on `b117bf6`, and (when a reviewer is
+available) the independent review of PRs #21 and #23.
