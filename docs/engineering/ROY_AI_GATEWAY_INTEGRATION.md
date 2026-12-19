@@ -10,7 +10,7 @@
 
 PENTAGON already has a provider abstraction and an isolated advisory execution path. The current provider implementation is Ollama-specific. Roy AI Gateway 0.3.0 exposes an OpenAI-compatible `POST /v1/chat/completions` interface and already has a registered `PENTAGON` application identity.
 
-The integration is feasible without redesigning the PENTAGON run-control plane. The key engineering constraint is credential separation: the long-lived worker supervisor may hold a dedicated gateway credential, but the disposable child process must not receive that credential, the PENTAGON worker credential, or the control-plane API credential. A supervisor-mediated inference bridge is required before using the gateway from the child execution boundary.
+The integration is feasible without redesigning the PENTAGON run-control plane. The long-lived worker supervisor must own the dedicated gateway credential. Do not pass it to the disposable child. The existing child currently performs the Ollama HTTP request itself; therefore the gateway mode must execute its provider adapter in the supervisor process rather than simply adding a bearer key to the child's environment. The worker is already resource-limited at the container level, and remote inference can be bounded with request deadlines, response-size limits and strict schema validation.
 
 Railway runtime discovery confirms that `ROY-AI-GATEWAY` has a live `staging` environment. The `roy-ai-gateway` service is online in `iad` with one running replica, zero recent failures, no active Railway warnings/criticals, and no pending Railway changes. Its Railway service domain is `roy-ai-gateway-staging.up.railway.app`, routing to container port `8080`. The service has a 500 MB persistent governance volume mounted at `/data`. The Railway variable-name inventory includes `PENTAGON_API_KEY`, but the connected Railway integration redacts values; key non-emptiness, validity and correspondence to the PENTAGON application policy have not been verified. PENTAGON itself runs in Docker on the user's Mac, not as a Railway service. Container health, local Compose project, worker status and outbound reachability from the Mac remain to be verified.
 
@@ -24,8 +24,8 @@ Verified on `main`:
 - The advisory worker is opt-in under the `worker` Compose profile.
 - The worker currently uses `PENTAGON_MODEL_BASE_URL` and `PENTAGON_MODEL_NAME` to configure Ollama.
 - `pentagon/executor/provider.py` implements an Ollama-specific chat adapter using `/api/chat`.
-- `pentagon/executor/isolation.py` launches a disposable child with a sanitized environment and bounded Linux resource limits.
-- The child receives only model endpoint configuration and task input; it does not receive the worker token or control-plane API URL.
+- `pentagon/executor/isolation.py` launches a disposable child with a sanitized environment and bounded Linux resource limits; this is process/resource containment, not a separate network namespace.
+- The child receives only model endpoint configuration and task input; it does not receive the worker token or control-plane API URL. However, it currently performs the provider HTTP call itself, so this child path must not be reused for authenticated gateway calls.
 - `pentagon/executor/__main__.py` removes `PENTAGON_WORKER_TOKEN` from the supervisor environment after loading settings.
 - The worker supervisor owns the workspace-scoped PENTAGON control-plane credential.
 - Existing usage telemetry records provider, model, prompt/completion tokens and latency at run completion.
@@ -91,14 +91,14 @@ Relevant files:
 
 1. PENTAGON worker supervisor authenticates to the PENTAGON control plane exactly as it does today.
 2. The supervisor owns a separate, PENTAGON-specific Roy AI Gateway credential loaded from a protected runtime secret.
-3. The disposable child sends a bounded inference request to a supervisor-mediated local IPC bridge. The child receives neither the gateway credential nor the control-plane credential/API URL.
-4. The supervisor validates the request shape, fixed endpoint, model alias allowlist, size limits and data-classification policy before making the gateway request.
-5. The supervisor calls the fixed Railway HTTPS endpoint (`https://roy-ai-gateway-staging.up.railway.app`) using the PENTAGON application identity and a bearer credential held only by the supervisor.
-6. Gateway response content and usage metadata are returned to the child over the bounded IPC channel; the child validates the strict advisory schema and emits the existing result envelope.
+3. In gateway mode, instantiate an OpenAI-compatible `GatewayProvider` in the trusted worker supervisor. Do not pass the gateway key or gateway request capability into `DisposableRunExecutor` or the child environment.
+4. The supervisor validates request shape, fixed HTTPS origin/path, model alias, payload size and data-classification policy before making a request.
+5. The supervisor calls `https://roy-ai-gateway-staging.up.railway.app/v1/chat/completions` with the PENTAGON application identity and bearer credential held only in supervisor memory.
+6. The supervisor validates the response schema and usage metadata, then returns the normalized result through the existing `ModelProvider` contract.
 7. The supervisor submits the accepted result through the existing PENTAGON control-plane client.
-8. Existing approval, workspace scope, run leases, cancellation, retry, audit and token settlement remain authoritative.
+8. Existing approval, workspace scope, run leases, cancellation, retry, audit and token settlement remain authoritative. The Ollama/disposable-child mode remains available as an explicit reversible mode.
 
-The IPC bridge must not become a general-purpose HTTP proxy. It must expose only the fixed inference operation, fixed gateway destination, bounded payload, explicit model alias allowlist and non-streaming request contract.
+The gateway provider must not become a general-purpose HTTP proxy. The trusted supervisor makes only the fixed Chat Completions request to the fixed gateway origin, with bounded payload/response sizes, explicit model alias, non-streaming mode and strict timeouts. The forward-proxy sidecar provides network destination restriction only; it must not inject or hold application credentials.
 
 ## 5. Network and transport design
 
@@ -113,7 +113,11 @@ Use the Railway-generated HTTPS service domain from the Mac container:
 - Chat Completions path: `/v1/chat/completions`
 - Models path, for discovery only: `/v1/models`
 
-The Mac Docker container must use outbound HTTPS over the host's internet connection. Do not configure Railway private DNS names, `*.railway.internal`, Docker cross-host bridge networks, `host.docker.internal` as the gateway address, or a second gateway container on the Mac. The Railway private service network is not the transport between a locally hosted Mac container and a Railway service.
+The current PENTAGON Compose file declares `worker_plane` as `internal: true`, and the `worker` service is attached only to that network. This intentionally prevents direct internet egress. The gateway therefore cannot be reached from the worker with the current topology, even when the Mac host itself has internet access. Do not solve this by attaching the worker directly to an unrestricted internet-connected bridge: the disposable child shares the worker container's network namespace and would inherit that egress path.
+
+Use a dedicated forward-proxy sidecar as the only egress path for the worker. Attach the proxy to both `worker_plane` and a dedicated non-internal egress network; keep the worker attached only to `worker_plane`. The proxy must allow only HTTPS CONNECT to the exact Railway gateway hostname on TCP 443, deny all other destinations and ports, publish no host port, and contain no gateway or provider credentials. Configure the trusted supervisor's gateway HTTP client to use this proxy explicitly. The child may share reachability to the proxy but must not receive the gateway bearer credential; proxy restrictions must prevent it from reaching other internet destinations.
+
+Do not configure Railway private DNS names, `*.railway.internal`, Docker cross-host bridge networks, `host.docker.internal` as the gateway address, or a second gateway container on the Mac. The Railway private service network is not the transport between a locally hosted Mac container and a Railway service.
 
 Security controls for this public HTTPS route:
 
@@ -136,14 +140,15 @@ The current gateway classification header is caller-attested and is not content-
 
 ## 7. Implementation work packages
 
-### WP1 — Supervisor-mediated inference bridge
-- Add a bounded local IPC request/response protocol.
-- Keep gateway credentials exclusively in supervisor memory.
+### WP1 — Supervisor-native gateway provider
+- Add an OpenAI-compatible `GatewayProvider` implementing the existing `ModelProvider` interface.
+- Instantiate it in the trusted supervisor for gateway mode; do not route authenticated gateway requests through the disposable child.
+- Keep the gateway credential exclusively in supervisor memory as a `SecretStr`/secret value and remove it from inherited process environments.
 - Validate JSON shape, body size, model alias and non-streaming mode.
-- Restrict destination to the single configured Railway HTTPS origin and fixed API path.
-- Enforce connection/read timeouts and bounded response size.
-- Close the IPC listener and client connections on cancellation/shutdown.
-- Never log prompt, response, bearer credential or secret values.
+- Restrict destination to the fixed Railway HTTPS origin and `/v1/chat/completions` path; never accept a URL from a run payload.
+- Enforce connection/read timeouts, cancellation propagation and bounded response size.
+- Validate response content, token usage and strict advisory schema before settlement.
+- Never log prompts, response bodies, bearer credentials or secret values.
 
 ### WP2 — Gateway provider adapter
 - Implement OpenAI-compatible Chat Completions request construction.
@@ -160,17 +165,19 @@ The current gateway classification header is caller-attested and is not content-
 - Validate configuration at startup and fail closed when staging gateway mode is selected but required settings are absent.
 - Keep the Ollama adapter as an explicit reversible mode, not an implicit fallback.
 
-### WP4 — Network and staging deployment
-- Verify the actual staging Compose project and Docker networks.
-- Create the dedicated network only in staging.
-- Attach only the worker and gateway to the dedicated network.
-- Confirm the gateway remains host-loopback-bound and Ollama remains unpublished.
-- Keep production Compose and production credentials unchanged.
+### WP4 — Restricted egress and local staging deployment
+- Verify the actual Mac Compose project and running worker configuration.
+- Add a forward-proxy sidecar with no host-published port and an exact allowlist for `roy-ai-gateway-staging.up.railway.app:443` only.
+- Attach the sidecar to `worker_plane` and a dedicated egress network; leave the worker itself on internal `worker_plane` only.
+- Confirm direct internet access from the worker remains unavailable and all proxy destinations other than the exact gateway host/port are denied.
+- Confirm the gateway bearer key is used by the supervisor HTTP client only; the sidecar has no application credential.
+- Keep Ollama local mode available and ensure production Compose/configuration remains unchanged.
 
 ### WP5 — Tests and acceptance
 - Unit-test IPC framing, payload bounds, request allowlist, credential non-disclosure and shutdown.
 - Mock-test gateway request/response, auth rejection, rate limits, timeouts, malformed JSON and missing usage.
-- Test that the child environment contains no worker token, control-plane URL, gateway key or provider key.
+- Test that the child environment contains no worker token, control-plane URL, gateway key, proxy credentials or provider key.
+- Test that the worker has no direct internet egress and the proxy rejects every destination except the exact gateway hostname on TCP 443.
 - Test that no request can select an arbitrary destination or provider.
 - Test local mode regression and existing cancellation/lease behavior.
 - Run all existing PENTAGON tests and CI.
@@ -220,4 +227,4 @@ The staging integration is accepted only when:
 **Deployment status:** No staging or production service changed.  
 **Cloud status:** Disabled; no external provider activation performed.
 
-Next: complete read-only Docker-on-Mac discovery, verify authenticated HTTPS connectivity to the existing Railway staging gateway, and confirm the PENTAGON key/policy contract. Then implement WP1–WP3 on this feature branch, add mocked tests, and run a synthetic end-to-end staging test without changing the Railway deployment or enabling cloud providers.
+Next: complete read-only Docker-on-Mac discovery and verify the local worker configuration. Then implement the supervisor-native gateway provider and destination-restricted egress proxy on this feature branch, add mocked security tests, and run a synthetic end-to-end staging test without changing the existing Railway deployment or enabling cloud providers.
