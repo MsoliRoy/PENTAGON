@@ -82,7 +82,9 @@ class ExecutorSettings(BaseSettings):
     @field_validator("gateway_api_key")
     @classmethod
     def validate_gateway_api_key(cls, value: SecretStr | None) -> SecretStr | None:
-        if value is not None and len(value.get_secret_value()) < 32:
+        if value is None or not value.get_secret_value():
+            return None
+        if len(value.get_secret_value()) < 32:
             raise ValueError("Gateway application credential must contain at least 32 characters.")
         return value
 
