@@ -112,3 +112,144 @@ async def test_ollama_provider_bounds_utf8_and_escaped_output_size() -> None:
 
     encoded = json.dumps(output, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     assert len(encoded) <= 24 * 1024
+
+
+@pytest.mark.asyncio
+async def test_gateway_provider_uses_fixed_chat_contract_and_hides_credentials() -> None:
+    observed: dict[str, object] = {}
+    api_key = "local-pentagon-key-" + ("x" * 40)
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        observed["url"] = str(request.url)
+        observed["authorization"] = request.headers.get("authorization")
+        observed["body"] = json.loads((await request.aread()).decode("utf-8"))
+        result = {
+            "summary": "Gateway returned a bounded advisory.",
+            "findings": ["One synthetic finding."],
+            "recommendations": ["One synthetic recommendation."],
+            "limitations": "Synthetic test only.",
+        }
+        return httpx.Response(
+            200,
+            json={
+                "id": "chatcmpl-test",
+                "object": "chat.completion",
+                "model": "local/qwen2.5:0.5b",
+                "choices": [
+                    {"index": 0, "message": {"role": "assistant", "content": json.dumps(result)}}
+                ],
+                "usage": {"prompt_tokens": 41, "completion_tokens": 37, "total_tokens": 78},
+            },
+        )
+
+    provider = GatewayProvider(
+        base_url="http://roy-ai-gateway:8080",
+        model_name="local/qwen2.5:0.5b",
+        api_key=api_key,
+        timeout_seconds=15,
+        max_output_tokens=256,
+        transport=httpx.MockTransport(handler),
+    )
+    output = await provider.generate(
+        {"instruction": "Prepare a synthetic test.", "note": "api_key=hidden-value"}
+    )
+
+    assert observed["url"] == "http://roy-ai-gateway:8080/v1/chat/completions"
+    assert observed["authorization"] == f"Bearer {api_key}"
+    body = observed["body"]
+    assert isinstance(body, dict)
+    assert body["model"] == "local/qwen2.5:0.5b"
+    assert body["stream"] is False
+    assert body["max_tokens"] == 256
+    assert body["temperature"] == 0.1
+    assert "tools" not in body
+    assert "api_key=[REDACTED]" in body["messages"][1]["content"]
+    assert api_key not in body["messages"][1]["content"]
+    assert output["provider"] == "roy-ai-gateway"
+    assert output["model"] == "local/qwen2.5:0.5b"
+    assert output["usage"] == {"prompt_tokens": 41, "completion_tokens": 37}
+    assert output["summary"] == "Gateway returned a bounded advisory."
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "expected_code", "retryable"),
+    [
+        (401, "gateway_authentication_failed", False),
+        (403, "gateway_policy_rejected", False),
+        (413, "gateway_prompt_too_large", False),
+        (429, "gateway_rate_limited", True),
+        (502, "gateway_unavailable", True),
+    ],
+)
+async def test_gateway_provider_maps_gateway_statuses(
+    status: int, expected_code: str, retryable: bool
+) -> None:
+    async def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(status)
+
+    provider = GatewayProvider(
+        base_url="http://roy-ai-gateway:8080",
+        model_name="local/qwen2.5:0.5b",
+        api_key="local-pentagon-key-" + ("x" * 40),
+        transport=httpx.MockTransport(handler),
+    )
+    with pytest.raises(ProviderError) as error:
+        await provider.generate({"instruction": "Synthetic request."})
+
+    assert error.value.code == expected_code
+    assert error.value.retryable is retryable
+
+
+@pytest.mark.asyncio
+async def test_gateway_provider_rejects_oversized_prompt_before_network_call() -> None:
+    calls = 0
+
+    async def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(200)
+
+    provider = GatewayProvider(
+        base_url="http://roy-ai-gateway:8080",
+        model_name="local/qwen2.5:0.5b",
+        api_key="local-pentagon-key-" + ("x" * 40),
+        transport=httpx.MockTransport(handler),
+    )
+    with pytest.raises(ProviderError) as error:
+        await provider.generate({"payload": "x" * 13_000})
+
+    assert error.value.code == "gateway_prompt_too_large"
+    assert calls == 0
+
+
+@pytest.mark.asyncio
+async def test_gateway_provider_rejects_missing_usage_metadata() -> None:
+    result = {
+        "summary": "A safe summary.",
+        "findings": [],
+        "recommendations": [],
+        "limitations": "",
+    }
+
+    async def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {"index": 0, "message": {"role": "assistant", "content": json.dumps(result)}}
+                ],
+            },
+        )
+
+    provider = GatewayProvider(
+        base_url="http://roy-ai-gateway:8080",
+        model_name="local/qwen2.5:0.5b",
+        api_key="local-pentagon-key-" + ("x" * 40),
+        transport=httpx.MockTransport(handler),
+    )
+    with pytest.raises(ProviderError) as error:
+        await provider.generate({"instruction": "Synthetic request."})
+
+    assert error.value.code == "gateway_invalid_response"
+    assert error.value.retryable is False
