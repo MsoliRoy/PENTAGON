@@ -56,6 +56,15 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 - [Phase 8 refresh-token lifecycle](docs/engineering/PHASE_8_REFRESH_TOKENS.md)
 - [Implementation audit](docs/engineering/IMPLEMENTATION_AUDIT.md)
 
+## Universal agent orchestration
+
+The universal federated orchestration architecture is an approved engineering target, not a claim that external agents are already connected or executable. The current control-plane worker remains advisory-only; remote execution must stay disabled until the identity, protocol, security and application conformance gates pass.
+
+- [Universal Agent Orchestration Architecture](docs/architecture/UNIVERSAL_AGENT_ORCHESTRATION_ARCHITECTURE.md)
+- [Universal Agent Interoperability Contract v1](docs/contracts/UNIVERSAL_AGENT_INTEROPERABILITY_CONTRACTS-v1.md)
+- [Implementation and Deployment Plan](docs/implementation/UNIVERSAL_AGENT_ORCHESTRATION_IMPLEMENTATION_PLAN.md)
+- [OpenCode Execution Prompt](docs/implementation/OPENCODE_UNIVERSAL_AGENT_ORCHESTRATION_EXECUTION_PROMPT.md)
+
 ## Foresight & Simulation
 
 PENTAGON now includes a Mesa 3.5.4 runtime integrated with the platform identity, workspace policy, approval and worker-control foundations. The first release is restricted to built-in synthetic trade-corridor and fictional tax/investment scenarios. It is research-only, does not consume live CEEYU/ORBIT or EVA data, and does not make calibrated forecast or investment-suitability claims. The simulation worker remains opt-in and is not started by the default Compose profile.
