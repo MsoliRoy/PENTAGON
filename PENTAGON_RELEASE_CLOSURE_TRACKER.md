@@ -109,7 +109,7 @@ complete. A finding blocks release while `Critical`/`High` and open.
 | Gate | Status | Evidence |
 |---|---|---|
 | Repository consistency | VERIFIED | section 1–2 above |
-| PR dependency integration | INTEGRATED (draft) | `release/1.0.0-rc.2` = rc.1 + workspace-isolation + security-remediation |
+| PR dependency integration | MERGED (rc.1 = b117bf6) | workspace-isolation + security-remediation merged into release/1.0.0-rc.1 |
 | Database & RLS security | REVIEWED (AI) | no Critical/High; migration `0016` fixes P0-DB-04/05 |
 | Identity & authentication | REVIEWED (AI) | AUTH-02 fixed |
 | Connector security | REVIEWED (AI) | CONN-01 High fixed |
@@ -129,7 +129,8 @@ complete. A finding blocks release while `Critical`/`High` and open.
 
 ## 7. Release verdict
 
-**HOLD.** Candidate CI passed on the prior head but the code has since advanced,
-the workspace-isolation hardening is absent from the RC, and the two independent
-security reviews have not been performed by an eligible human reviewer. No gate
-may be marked passed without evidence.
+**HOLD.** The security remediation is integrated (`release/1.0.0-rc.1` head
+`b117bf6`) and the full local regression is green. The independent human review of
+PRs #21/#23 is **DEFERRED by owner decision** (no eligible reviewer; not passed),
+and release remains blocked on operational acceptance, penetration testing, and a
+fresh CI run on the integrated head. `main` is unchanged.
