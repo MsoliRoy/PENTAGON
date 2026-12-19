@@ -7,6 +7,7 @@ from pydantic import ValidationError
 from pentagon.core.logging import configure_logging
 from pentagon.executor.client import ControlPlaneClient
 from pentagon.executor.isolation import DisposableRunExecutor, protect_worker_process
+from pentagon.executor.provider import GatewayProvider
 from pentagon.executor.settings import ExecutorSettings
 from pentagon.executor.worker import AdvisoryWorker
 
@@ -30,14 +31,25 @@ def main() -> None:
     # The API credential remains only in the parent client's memory and is never inherited
     # by the disposable run process.
     os.environ.pop("PENTAGON_WORKER_TOKEN", None)
+    os.environ.pop("PENTAGON_GATEWAY_API_KEY", None)
 
     client = ControlPlaneClient(
         base_url=settings.api_base_url,
         worker_token=settings.worker_token.get_secret_value(),
         timeout_seconds=15,
     )
-    run_executor = DisposableRunExecutor(settings)
-    worker = AdvisoryWorker(settings=settings, client=client, provider=run_executor)
+    if settings.model_provider == "roy_ai_gateway":
+        assert settings.gateway_api_key is not None
+        provider = GatewayProvider(
+            base_url=settings.gateway_base_url,
+            model_name=settings.gateway_model_name,
+            api_key=settings.gateway_api_key.get_secret_value(),
+            timeout_seconds=settings.request_timeout_seconds,
+            max_output_tokens=settings.gateway_max_output_tokens,
+        )
+    else:
+        provider = DisposableRunExecutor(settings)
+    worker = AdvisoryWorker(settings=settings, client=client, provider=provider)
 
     async def serve() -> None:
         try:
