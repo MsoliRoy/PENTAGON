@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from pentagon.executor.provider import OllamaProvider, ProviderError
+from pentagon.executor.provider import GatewayProvider, OllamaProvider, ProviderError
 
 
 @pytest.mark.asyncio
