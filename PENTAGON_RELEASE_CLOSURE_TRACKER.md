@@ -75,7 +75,11 @@ complete. A finding blocks release while `Critical`/`High` and open.
 
 | ID | Severity | Component | Status | Evidence |
 |---|---|---|---|---|
-| (pending) | — | — | — | — |
+| CONN-01 | High | GitHub connector workspace binding absent from RC | OPEN | see `PENTAGON_CONNECTOR_SECURITY_REVIEW.md`; fix = cherry-pick `a77d744…995a760` (PR #29) |
+| CONN-02 | Medium | OXCART tenant/org not independently asserted | OPEN | see review |
+| CONN-03 | Low | registry "active boundary" is decorative | OPEN | see review |
+| CONN-04 | Low | GitHub client no rate-limit/Retry-After | OPEN | see review |
+| CONN-05 | Info | provider-read audit uses random resource_id | OPEN | see review |
 
 ## 6. Release gates
 
