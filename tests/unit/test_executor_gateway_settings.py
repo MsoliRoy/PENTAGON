@@ -73,3 +73,14 @@ def test_ollama_mode_tolerates_an_empty_optional_gateway_key() -> None:
 
     assert settings.model_provider == "ollama"
     assert settings.gateway_api_key is None
+
+
+
+def test_gateway_mode_rejects_malformed_port() -> None:
+    with pytest.raises(ValidationError):
+        ExecutorSettings(
+            worker_token=_worker_token(),
+            model_provider="roy_ai_gateway",
+            gateway_base_url="http://roy-ai-gateway:not-a-port",
+            gateway_api_key="local-pentagon-key-" + ("x" * 40),
+        )
