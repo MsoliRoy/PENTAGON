@@ -5,7 +5,22 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from pentagon.api.app import create_app
+from pentagon.core.config import settings
 from pentagon.core.logging import JsonFormatter, correlation_id_var
+
+
+def test_create_app_registers_engineering_router() -> None:
+    app = create_app()
+    expected_path = f"{settings.api_prefix}/engineering/metrics"
+    engineering_routes = [
+        route for route in app.routes if getattr(route, "path", None) == expected_path
+    ]
+
+    assert len(engineering_routes) == 1
+    route = engineering_routes[0]
+    assert "GET" in getattr(route, "methods", set())
+    assert route.endpoint.__module__ == "pentagon.engineering.router"
+    assert route.endpoint.__name__ == "read_engineering_metrics"
 
 
 @pytest.mark.asyncio
