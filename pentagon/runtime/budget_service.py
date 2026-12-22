@@ -107,6 +107,31 @@ async def _ensure_period(session: AsyncSession, budget: WorkspaceTokenBudget, *,
     return period
 
 
+def _workspace_budget_snapshot_statement(organisation_id: UUID, workspace_id: UUID, start: date):
+    """The single read-only SELECT behind get_workspace_budget_snapshot."""
+    period_scope = (
+        WorkspaceTokenBudgetPeriod.organisation_id == WorkspaceTokenBudget.organisation_id,
+        WorkspaceTokenBudgetPeriod.workspace_id == WorkspaceTokenBudget.workspace_id,
+        WorkspaceTokenBudgetPeriod.period_start == start,
+    )
+    return (
+        select(
+            WorkspaceTokenBudget.enabled,
+            WorkspaceTokenBudget.monthly_limit_tokens,
+            WorkspaceTokenBudgetPeriod.period_start,
+            WorkspaceTokenBudgetPeriod.monthly_limit_tokens,
+            WorkspaceTokenBudgetPeriod.reserved_tokens,
+            WorkspaceTokenBudgetPeriod.consumed_tokens,
+        )
+        .select_from(WorkspaceTokenBudget)
+        .outerjoin(WorkspaceTokenBudgetPeriod, and_(*period_scope))
+        .where(
+            WorkspaceTokenBudget.organisation_id == organisation_id,
+            WorkspaceTokenBudget.workspace_id == workspace_id,
+        )
+    )
+
+
 async def get_workspace_budget_snapshot(
     session: AsyncSession,
     organisation_id: UUID,
@@ -121,27 +146,9 @@ async def get_workspace_budget_snapshot(
     """
     current = now or datetime.now(UTC)
     start = _period_start(current)
-    period_scope = (
-        WorkspaceTokenBudgetPeriod.organisation_id == WorkspaceTokenBudget.organisation_id,
-        WorkspaceTokenBudgetPeriod.workspace_id == WorkspaceTokenBudget.workspace_id,
-        WorkspaceTokenBudgetPeriod.period_start == start,
-    )
     row = (
         await session.execute(
-            select(
-                WorkspaceTokenBudget.enabled,
-                WorkspaceTokenBudget.monthly_limit_tokens,
-                WorkspaceTokenBudgetPeriod.period_start,
-                WorkspaceTokenBudgetPeriod.monthly_limit_tokens,
-                WorkspaceTokenBudgetPeriod.reserved_tokens,
-                WorkspaceTokenBudgetPeriod.consumed_tokens,
-            )
-            .select_from(WorkspaceTokenBudget)
-            .outerjoin(WorkspaceTokenBudgetPeriod, and_(*period_scope))
-            .where(
-                WorkspaceTokenBudget.organisation_id == organisation_id,
-                WorkspaceTokenBudget.workspace_id == workspace_id,
-            )
+            _workspace_budget_snapshot_statement(organisation_id, workspace_id, start)
         )
     ).first()
     if row is None:
