@@ -8,7 +8,7 @@ The endpoint is a read-only workspace report. It must not provision a token budg
 
 ## Authorisation
 
-The endpoint requires `engineering.metrics.read`. The permission is granted to organisation/workspace owners and admins and to platform administrators through the existing wildcard. Members and viewers do not receive this permission by default. Agent execution visibility remains controlled independently by `agent.run.read`.
+The endpoint requires `engineering.metrics.read`. The permission is workspace-scoped and granted to workspace owners and admins only. Organisation ownership does not confer metrics access to a workspace where the principal has a member or viewer role. Platform administrators retain the existing wildcard grant. Agent execution visibility remains controlled independently by `agent.run.read`.
 
 ## Window semantics
 
