@@ -13,6 +13,8 @@ from uuid import UUID, uuid4
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import event, text
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from pentagon.api.app import create_app
@@ -452,3 +454,185 @@ async def test_metrics_get_unauthenticated_returns_401() -> None:
     ) as client:
         response = await client.get(f"{settings.api_prefix}/engineering/metrics")
     assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_snapshot_explain_uses_indexes() -> None:
+    admin_url, app_url = _urls()
+    admin_engine = create_async_engine(admin_url)
+    user_id, organisation_id, workspace_id = await _seed_scope(admin_engine)
+    await _seed_budget(admin_engine, organisation_id, workspace_id, limit=250_000)
+    await _seed_period(
+        admin_engine, organisation_id, workspace_id, limit=250_000, reserved=1_000, consumed=2_000
+    )
+    session = await _app_session(app_url, organisation_id, workspace_id)
+    try:
+        statement = budget_service._workspace_budget_snapshot_statement(
+            organisation_id, workspace_id, _month_start()
+        )
+        compiled = str(
+            statement.compile(
+                dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
+            )
+        )
+        await session.execute(text("SET LOCAL enable_seqscan = off"))
+        plan_rows = (
+            await session.execute(text(f"EXPLAIN (ANALYZE, BUFFERS) {compiled}"))
+        ).all()
+        plan = "\n".join(str(row[0]) for row in plan_rows)
+        assert "Seq Scan" not in plan, plan
+        assert "Index" in plan, plan
+        print(plan)
+    finally:
+        await session.rollback()
+        await session.close()
+        await _cleanup(admin_engine, [organisation_id], [user_id])
+        await admin_engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_metrics_get_leaves_only_shared_read_locks() -> None:
+    admin_url, app_url = _urls()
+    admin_engine = create_async_engine(admin_url)
+    user_id, organisation_id, workspace_id = await _seed_scope(admin_engine)
+    await _seed_budget(admin_engine, organisation_id, workspace_id, limit=250_000)
+    await _seed_period(
+        admin_engine, organisation_id, workspace_id, limit=250_000, reserved=1_000, consumed=2_000
+    )
+    session = await _app_session(app_url, organisation_id, workspace_id)
+    context = RequestContext(
+        user_id=user_id,
+        organisation_id=organisation_id,
+        workspace_id=workspace_id,
+        organisation_role="owner",
+        workspace_role="owner",
+        permissions=frozenset({"agent.run.read"}),
+    )
+    try:
+        await read_engineering_metrics(days=30, context=context, session=session)
+        pid = await session.scalar(text("SELECT pg_backend_pid()"))
+        modes = (
+            await session.execute(
+                text(
+                    "SELECT DISTINCT mode FROM pg_locks WHERE pid = :pid AND relation IN "
+                    "(SELECT oid FROM pg_class WHERE relname IN "
+                    "('workspace_token_budgets', 'workspace_token_budget_periods'))"
+                ),
+                {"pid": pid},
+            )
+        ).scalars().all()
+        assert modes, "expected at least shared locks from the read"
+        assert set(modes) <= {"AccessShareLock"}, modes
+    finally:
+        await session.rollback()
+        await session.close()
+        await _cleanup(admin_engine, [organisation_id], [user_id])
+        await admin_engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_snapshot_database_failure_leaves_budget_rows_intact() -> None:
+    admin_url, app_url = _urls()
+    admin_engine = create_async_engine(admin_url)
+    user_id, organisation_id, workspace_id = await _seed_scope(admin_engine)
+    await _seed_budget(admin_engine, organisation_id, workspace_id, limit=250_000)
+    before = await _budget_rows(admin_engine, organisation_id)
+    session = await _app_session(app_url, organisation_id, workspace_id)
+    pid = await session.scalar(text("SELECT pg_backend_pid()"))
+    async with admin_engine.begin() as connection:
+        await connection.execute(text("SELECT pg_terminate_backend(:pid)"), {"pid": pid})
+    with pytest.raises(SQLAlchemyError):
+        await budget_service.get_workspace_budget_snapshot(
+            session, organisation_id, workspace_id
+        )
+    try:
+        await session.close()
+    except SQLAlchemyError:
+        pass
+    assert await _budget_rows(admin_engine, organisation_id) == before
+    await _cleanup(admin_engine, [organisation_id], [user_id])
+    await admin_engine.dispose()
+
+
+@pytest.mark.skipif(
+    os.getenv("PENTAGON_PERF_TESTS") != "1",
+    reason="Set PENTAGON_PERF_TESTS=1 to run the scalability benchmark.",
+)
+@pytest.mark.asyncio
+async def test_scalability_10_100_1000_agents() -> None:
+    admin_url, app_url = _urls()
+    admin_engine = create_async_engine(admin_url)
+    user_id, organisation_id, workspace_id = await _seed_scope(admin_engine)
+    objective_id = uuid4()
+    async with admin_engine.begin() as connection:
+        await connection.execute(
+            text(
+                "INSERT INTO objectives (id, organisation_id, workspace_id, created_by, title, status, priority) "
+                "VALUES (:id, :org, :ws, :user, 'Scale Objective', 'active', 'normal')"
+            ),
+            {"id": objective_id, "org": organisation_id, "ws": workspace_id, "user": user_id},
+        )
+    try:
+        seeded = 0
+        for target in (10, 100, 1000):
+            async with admin_engine.begin() as connection:
+                await connection.execute(
+                    text(
+                        "INSERT INTO agents (id, organisation_id, workspace_id, created_by, agent_key, name, "
+                        "status, execution_mode, capabilities, requested_tools, tool_grants) "
+                        "SELECT gen_random_uuid(), :org, :ws, :user, 'perf-agent-' || g, 'Perf Agent ' || g, "
+                        "'active', 'advisory', json_build_array('research'), '[]'::json, '[]'::json "
+                        "FROM generate_series(CAST(:start AS integer), CAST(:stop AS integer)) AS g"
+                    ),
+                    {"org": organisation_id, "ws": workspace_id, "user": user_id,
+                     "start": seeded + 1, "stop": target},
+                )
+                await connection.execute(
+                    text(
+                        "INSERT INTO tasks (id, organisation_id, workspace_id, objective_id, created_by, "
+                        "assigned_agent_id, title, status, priority, position, dependencies) "
+                        "SELECT gen_random_uuid(), :org, :ws, :obj, :user, a.id, 'Perf task ' || a.agent_key, "
+                        "'queued', 'normal', 0, '[]'::json FROM agents a "
+                        "WHERE a.organisation_id = :org AND a.workspace_id = :ws "
+                        "AND a.agent_key LIKE 'perf-agent-%' "
+                        "AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.assigned_agent_id = a.id)"
+                    ),
+                    {"org": organisation_id, "ws": workspace_id, "obj": objective_id, "user": user_id},
+                )
+                await connection.execute(
+                    text(
+                        "INSERT INTO agent_runs (id, organisation_id, workspace_id, task_id, agent_id, "
+                        "requested_by, idempotency_key, status, input_payload, input_hash, hard_deadline_at, "
+                        "started_at, completed_at) "
+                        "SELECT gen_random_uuid(), :org, :ws, t.id, t.assigned_agent_id, :user, "
+                        "'perf-' || t.id || '-' || k, 'succeeded', '{}'::json, 'hash', now() + interval '1 day', "
+                        "now() - interval '10 minutes', now() - interval '5 minutes' "
+                        "FROM tasks t CROSS JOIN generate_series(1, 2) AS k "
+                        "WHERE t.organisation_id = :org AND t.workspace_id = :ws "
+                        "AND NOT EXISTS (SELECT 1 FROM agent_runs r WHERE r.task_id = t.id "
+                        "AND r.idempotency_key = 'perf-' || t.id || '-' || k)"
+                    ),
+                    {"org": organisation_id, "ws": workspace_id, "user": user_id},
+                )
+            seeded = target
+            durations = []
+            returned = 0
+            for _ in range(3):
+                session = await _app_session(app_url, organisation_id, workspace_id)
+                started = time.monotonic()
+                metrics = await get_engineering_metrics(
+                    session, organisation_id, workspace_id, days=30
+                )
+                durations.append(time.monotonic() - started)
+                returned = len(metrics["agents"])
+                await session.rollback()
+                await session.close()
+            print(
+                f"agents={target} runs={target * 2} metrics_min_ms={min(durations) * 1000:.1f} "
+                f"metrics_max_ms={max(durations) * 1000:.1f} agents_returned={returned}"
+            )
+            assert returned == target
+    finally:
+        await _cleanup(admin_engine, [organisation_id], [user_id])
+        await admin_engine.dispose()
+
