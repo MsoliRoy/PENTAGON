@@ -1,0 +1,454 @@
+"""PostgreSQL-backed acceptance tests for the read-only engineering metrics path.
+
+Requires MIGRATION_DATABASE_URL (admin/migrator) and PENTAGON_TEST_APP_DATABASE_URL
+(runtime role with RLS enforced). Skips when they are absent, like the other
+integration suites in this repository.
+"""
+
+import os
+import time
+from datetime import UTC, date, datetime, timedelta
+from uuid import UUID, uuid4
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import event, text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from pentagon.api.app import create_app
+from pentagon.core.config import settings
+from pentagon.core.request_context import RequestContext
+from pentagon.engineering.router import read_engineering_metrics
+from pentagon.engineering.service import get_engineering_metrics
+from pentagon.runtime import budget_service
+
+
+def _urls() -> tuple[str, str]:
+    admin_url = os.getenv("MIGRATION_DATABASE_URL")
+    app_url = os.getenv("PENTAGON_TEST_APP_DATABASE_URL")
+    if not admin_url or not app_url:
+        pytest.skip("PostgreSQL metrics tests require migration and runtime database URLs.")
+    return admin_url, app_url
+
+
+def _month_start() -> date:
+    now = datetime.now(UTC)
+    return date(now.year, now.month, 1)
+
+
+async def _app_session(app_url: str, organisation_id: UUID, workspace_id: UUID) -> AsyncSession:
+    engine = create_async_engine(app_url)
+    session = async_sessionmaker(engine, expire_on_commit=False)()
+    await session.execute(
+        text("SELECT set_config('app.organisation_id', :value, false)"),
+        {"value": str(organisation_id)},
+    )
+    await session.execute(
+        text("SELECT set_config('app.workspace_id', :value, false)"),
+        {"value": str(workspace_id)},
+    )
+    return session
+
+
+async def _seed_scope(admin_engine) -> tuple[UUID, UUID, UUID]:
+    user_id, organisation_id, workspace_id = uuid4(), uuid4(), uuid4()
+    suffix = uuid4().hex
+    async with admin_engine.begin() as connection:
+        await connection.execute(
+            text(
+                "INSERT INTO users (id, email, display_name, password_hash) "
+                "VALUES (:id, :email, 'Metrics Tester', 'test-hash')"
+            ),
+            {"id": user_id, "email": f"metrics-{suffix}@example.test"},
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO organisations (id, kind, legal_name, slug) "
+                "VALUES (:id, 'company', 'Metrics Org', :slug)"
+            ),
+            {"id": organisation_id, "slug": f"metrics-org-{suffix}"},
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO workspaces (id, organisation_id, name, slug) "
+                "VALUES (:id, :organisation_id, 'Metrics Workspace', :slug)"
+            ),
+            {"id": workspace_id, "organisation_id": organisation_id, "slug": f"metrics-ws-{suffix}"},
+        )
+    return user_id, organisation_id, workspace_id
+
+
+async def _seed_budget(admin_engine, organisation_id: UUID, workspace_id: UUID, *, limit: int) -> None:
+    async with admin_engine.begin() as connection:
+        await connection.execute(
+            text(
+                "INSERT INTO workspace_token_budgets "
+                "(organisation_id, workspace_id, monthly_limit_tokens, enabled) "
+                "VALUES (:organisation_id, :workspace_id, :limit, true)"
+            ),
+            {"organisation_id": organisation_id, "workspace_id": workspace_id, "limit": limit},
+        )
+
+
+async def _seed_period(
+    admin_engine,
+    organisation_id: UUID,
+    workspace_id: UUID,
+    *,
+    limit: int,
+    reserved: int,
+    consumed: int,
+) -> None:
+    async with admin_engine.begin() as connection:
+        await connection.execute(
+            text(
+                "INSERT INTO workspace_token_budget_periods "
+                "(organisation_id, workspace_id, period_start, monthly_limit_tokens, "
+                " reserved_tokens, consumed_tokens) "
+                "VALUES (:organisation_id, :workspace_id, :start, :limit, :reserved, :consumed)"
+            ),
+            {
+                "organisation_id": organisation_id,
+                "workspace_id": workspace_id,
+                "start": _month_start(),
+                "limit": limit,
+                "reserved": reserved,
+                "consumed": consumed,
+            },
+        )
+
+
+async def _budget_rows(admin_engine, organisation_id: UUID) -> tuple[list[tuple], list[tuple]]:
+    async with admin_engine.connect() as connection:
+        budgets = (
+            await connection.execute(
+                text(
+                    "SELECT monthly_limit_tokens, enabled FROM workspace_token_budgets "
+                    "WHERE organisation_id = :org ORDER BY id"
+                ),
+                {"org": organisation_id},
+            )
+        ).all()
+        periods = (
+            await connection.execute(
+                text(
+                    "SELECT monthly_limit_tokens, reserved_tokens, consumed_tokens "
+                    "FROM workspace_token_budget_periods WHERE organisation_id = :org ORDER BY id"
+                ),
+                {"org": organisation_id},
+            )
+        ).all()
+    return [tuple(row) for row in budgets], [tuple(row) for row in periods]
+
+
+async def _cleanup(admin_engine, organisation_ids: list[UUID], user_ids: list[UUID]) -> None:
+    async with admin_engine.begin() as connection:
+        for organisation_id in organisation_ids:
+            for statement in (
+                "DELETE FROM run_token_reservations WHERE organisation_id = :org",
+                "DELETE FROM model_usage_events WHERE organisation_id = :org",
+                "DELETE FROM agent_runs WHERE organisation_id = :org",
+                "DELETE FROM tasks WHERE organisation_id = :org",
+                "DELETE FROM agents WHERE organisation_id = :org",
+                "DELETE FROM objectives WHERE organisation_id = :org",
+                "DELETE FROM workspace_token_budget_periods WHERE organisation_id = :org",
+                "DELETE FROM workspace_token_budgets WHERE organisation_id = :org",
+                "DELETE FROM workspace_memberships WHERE workspace_id IN "
+                "(SELECT id FROM workspaces WHERE organisation_id = :org)",
+                "DELETE FROM organisation_memberships WHERE organisation_id = :org",
+                "DELETE FROM workspaces WHERE organisation_id = :org",
+                "DELETE FROM organisations WHERE id = :org",
+            ):
+                await connection.execute(text(statement), {"org": organisation_id})
+        for user_id in user_ids:
+            await connection.execute(text("DELETE FROM users WHERE id = :id"), {"id": user_id})
+
+
+@pytest.mark.asyncio
+async def test_snapshot_reports_four_budget_states_without_writing() -> None:
+    admin_url, app_url = _urls()
+    admin_engine = create_async_engine(admin_url)
+    user_id, organisation_id, workspace_id = await _seed_scope(admin_engine)
+    try:
+        # State 0: nothing exists.
+        session = await _app_session(app_url, organisation_id, workspace_id)
+        try:
+            state0 = await budget_service.get_workspace_budget_snapshot(
+                session, organisation_id, workspace_id
+            )
+        finally:
+            await session.close()
+        assert state0["monthly_limit_tokens"] == settings.default_monthly_token_budget
+        assert state0["remaining_tokens"] == settings.default_monthly_token_budget
+        assert await _budget_rows(admin_engine, organisation_id) == ([], [])
+
+        # State 1: budget only.
+        await _seed_budget(admin_engine, organisation_id, workspace_id, limit=250_000)
+        session = await _app_session(app_url, organisation_id, workspace_id)
+        try:
+            state1 = await budget_service.get_workspace_budget_snapshot(
+                session, organisation_id, workspace_id
+            )
+        finally:
+            await session.close()
+        assert state1["monthly_limit_tokens"] == 250_000
+        assert state1["remaining_tokens"] == 250_000
+        assert state1["period_start"] == _month_start()
+        budgets, periods = await _budget_rows(admin_engine, organisation_id)
+        assert budgets == [(250_000, True)]
+        assert periods == []
+
+        # State 2: budget and period.
+        await _seed_period(
+            admin_engine, organisation_id, workspace_id, limit=200_000, reserved=30_000, consumed=40_000
+        )
+        session = await _app_session(app_url, organisation_id, workspace_id)
+        try:
+            state2 = await budget_service.get_workspace_budget_snapshot(
+                session, organisation_id, workspace_id
+            )
+        finally:
+            await session.close()
+        assert state2 == {
+            "enabled": True,
+            "monthly_limit_tokens": 200_000,
+            "period_start": _month_start(),
+            "reserved_tokens": 30_000,
+            "consumed_tokens": 40_000,
+            "remaining_tokens": 130_000,
+        }
+
+        # State 3: exhausted period clamps at zero.
+        async with admin_engine.begin() as connection:
+            await connection.execute(
+                text(
+                    "UPDATE workspace_token_budget_periods SET consumed_tokens = 190000, "
+                    "reserved_tokens = 20000 WHERE organisation_id = :org"
+                ),
+                {"org": organisation_id},
+            )
+        session = await _app_session(app_url, organisation_id, workspace_id)
+        try:
+            state3 = await budget_service.get_workspace_budget_snapshot(
+                session, organisation_id, workspace_id
+            )
+        finally:
+            await session.close()
+        assert state3["remaining_tokens"] == 0
+        budgets, periods = await _budget_rows(admin_engine, organisation_id)
+        assert budgets == [(250_000, True)]
+        assert periods == [(200_000, 20_000, 190_000)]
+    finally:
+        await _cleanup(admin_engine, [organisation_id], [user_id])
+        await admin_engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_metrics_get_performs_no_flush_or_commit_and_changes_nothing() -> None:
+    admin_url, app_url = _urls()
+    admin_engine = create_async_engine(admin_url)
+    user_id, organisation_id, workspace_id = await _seed_scope(admin_engine)
+    await _seed_budget(admin_engine, organisation_id, workspace_id, limit=250_000)
+    await _seed_period(
+        admin_engine, organisation_id, workspace_id, limit=200_000, reserved=30_000, consumed=40_000
+    )
+    before = await _budget_rows(admin_engine, organisation_id)
+    session = await _app_session(app_url, organisation_id, workspace_id)
+    observed: list[str] = []
+    event.listen(session.sync_session, "after_flush", lambda *_: observed.append("flush"))
+    event.listen(session.sync_session, "after_commit", lambda *_: observed.append("commit"))
+    context = RequestContext(
+        user_id=user_id,
+        organisation_id=organisation_id,
+        workspace_id=workspace_id,
+        organisation_role="owner",
+        workspace_role="owner",
+        permissions=frozenset({"agent.run.read"}),
+    )
+    try:
+        result = await read_engineering_metrics(days=30, context=context, session=session)
+    finally:
+        await session.rollback()
+        await session.close()
+    assert observed == []
+    assert result["budget"]["monthly_limit_tokens"] == 200_000
+    assert await _budget_rows(admin_engine, organisation_id) == before
+    await _cleanup(admin_engine, [organisation_id], [user_id])
+    await admin_engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_snapshot_is_tenant_isolated_under_rls() -> None:
+    admin_url, app_url = _urls()
+    admin_engine = create_async_engine(admin_url)
+    user_a, org_a, workspace_a = await _seed_scope(admin_engine)
+    user_b, org_b, workspace_b = await _seed_scope(admin_engine)
+    await _seed_budget(admin_engine, org_a, workspace_a, limit=300_000)
+    await _seed_period(admin_engine, org_a, workspace_a, limit=300_000, reserved=1_000, consumed=2_000)
+    await _seed_budget(admin_engine, org_b, workspace_b, limit=500_000)
+    session = await _app_session(app_url, org_a, workspace_a)
+    try:
+        snapshot_a = await budget_service.get_workspace_budget_snapshot(session, org_a, workspace_a)
+        snapshot_b = await budget_service.get_workspace_budget_snapshot(session, org_b, workspace_b)
+    finally:
+        await session.close()
+    assert snapshot_a["monthly_limit_tokens"] == 300_000
+    assert snapshot_a["reserved_tokens"] == 1_000
+    # Tenant B is invisible to tenant A: the default is reported, never B's 500k limit.
+    assert snapshot_b["monthly_limit_tokens"] == settings.default_monthly_token_budget
+    assert snapshot_b["monthly_limit_tokens"] != 500_000
+    await _cleanup(admin_engine, [org_a, org_b], [user_a, user_b])
+    await admin_engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_snapshot_does_not_block_on_stateful_update_lock() -> None:
+    admin_url, app_url = _urls()
+    admin_engine = create_async_engine(admin_url)
+    user_id, organisation_id, workspace_id = await _seed_scope(admin_engine)
+    await _seed_budget(admin_engine, organisation_id, workspace_id, limit=250_000)
+    await _seed_period(
+        admin_engine, organisation_id, workspace_id, limit=250_000, reserved=1_000, consumed=0
+    )
+    writer = await _app_session(app_url, organisation_id, workspace_id)
+    reader = await _app_session(app_url, organisation_id, workspace_id)
+    try:
+        await writer.execute(
+            text(
+                "UPDATE workspace_token_budget_periods SET reserved_tokens = reserved_tokens + 500 "
+                "WHERE organisation_id = :org AND workspace_id = :ws"
+            ),
+            {"org": organisation_id, "ws": workspace_id},
+        )  # holds the row lock until commit
+        await reader.execute(text("SET LOCAL statement_timeout = '3000ms'"))
+        started = time.monotonic()
+        snapshot = await budget_service.get_workspace_budget_snapshot(
+            reader, organisation_id, workspace_id
+        )
+        elapsed = time.monotonic() - started
+        assert elapsed < 1.5, f"snapshot blocked behind the writer lock for {elapsed:.2f}s"
+        assert snapshot["reserved_tokens"] == 1_000  # consistent pre-update snapshot
+        await writer.commit()
+        await reader.rollback()
+        await reader.close()
+        reader = await _app_session(app_url, organisation_id, workspace_id)
+        after = await budget_service.get_workspace_budget_snapshot(reader, organisation_id, workspace_id)
+        assert after["reserved_tokens"] == 1_500
+    finally:
+        await writer.close()
+        await reader.close()
+        await _cleanup(admin_engine, [organisation_id], [user_id])
+        await admin_engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_stateful_budget_update_still_writes() -> None:
+    admin_url, app_url = _urls()
+    admin_engine = create_async_engine(admin_url)
+    user_id, organisation_id, workspace_id = await _seed_scope(admin_engine)
+    await _seed_budget(admin_engine, organisation_id, workspace_id, limit=100_000)
+    session = await _app_session(app_url, organisation_id, workspace_id)
+    try:
+        updated = await budget_service.update_workspace_budget(
+            session,
+            organisation_id,
+            workspace_id,
+            enabled=True,
+            monthly_limit_tokens=150_000,
+        )
+        await session.commit()
+    finally:
+        await session.close()
+    assert updated["monthly_limit_tokens"] == 150_000
+    budgets, periods = await _budget_rows(admin_engine, organisation_id)
+    assert budgets == [(150_000, True)]
+    assert len(periods) == 1
+    await _cleanup(admin_engine, [organisation_id], [user_id])
+    await admin_engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_duration_aggregate_is_computed_in_database() -> None:
+    admin_url, app_url = _urls()
+    admin_engine = create_async_engine(admin_url)
+    user_id, organisation_id, workspace_id = await _seed_scope(admin_engine)
+    objective_id, agent_id, task_id = uuid4(), uuid4(), uuid4()
+    base = datetime.now(UTC) - timedelta(hours=1)
+    async with admin_engine.begin() as connection:
+        await connection.execute(
+            text(
+                "INSERT INTO objectives (id, organisation_id, workspace_id, created_by, title, status, priority) "
+                "VALUES (:id, :org, :ws, :user, 'Metrics Objective', 'active', 'normal')"
+            ),
+            {"id": objective_id, "org": organisation_id, "ws": workspace_id, "user": user_id},
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO agents (id, organisation_id, workspace_id, created_by, agent_key, name, status, "
+                "execution_mode, capabilities, requested_tools, tool_grants) "
+                "VALUES (:id, :org, :ws, :user, 'metrics-advisor', 'Metrics Advisor', 'active', 'advisory', "
+                "json_build_array('research'), '[]'::json, '[]'::json)"
+            ),
+            {"id": agent_id, "org": organisation_id, "ws": workspace_id, "user": user_id},
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO tasks (id, organisation_id, workspace_id, objective_id, created_by, assigned_agent_id, "
+                "title, status, priority, position, dependencies) "
+                "VALUES (:id, :org, :ws, :objective, :user, :agent, 'Metrics task', 'queued', 'normal', 0, '[]'::json)"
+            ),
+            {
+                "id": task_id,
+                "org": organisation_id,
+                "ws": workspace_id,
+                "objective": objective_id,
+                "user": user_id,
+                "agent": agent_id,
+            },
+        )
+        runs = [
+            ("succeeded", base, base + timedelta(seconds=2)),
+            ("succeeded", base, base + timedelta(seconds=4)),
+            ("failed", base + timedelta(seconds=5), base + timedelta(seconds=1)),  # negative: excluded
+            ("running", base, None),  # incomplete: excluded
+        ]
+        for index, (status, started_at, completed_at) in enumerate(runs):
+            await connection.execute(
+                text(
+                    "INSERT INTO agent_runs (id, organisation_id, workspace_id, task_id, agent_id, requested_by, "
+                    "idempotency_key, status, input_payload, input_hash, hard_deadline_at, started_at, completed_at) "
+                    "VALUES (:id, :org, :ws, :task, :agent, :user, :key, :status, '{}'::json, 'hash', "
+                    ":deadline, :started, :completed)"
+                ),
+                {
+                    "id": uuid4(),
+                    "org": organisation_id,
+                    "ws": workspace_id,
+                    "task": task_id,
+                    "agent": agent_id,
+                    "user": user_id,
+                    "key": f"metrics-run-{index}",
+                    "status": status,
+                    "deadline": base + timedelta(days=1),
+                    "started": started_at,
+                    "completed": completed_at,
+                },
+            )
+    session = await _app_session(app_url, organisation_id, workspace_id)
+    try:
+        metrics = await get_engineering_metrics(session, organisation_id, workspace_id, days=30)
+    finally:
+        await session.rollback()
+        await session.close()
+    assert metrics["runs"]["average_duration_ms"] == 3000.0
+    await _cleanup(admin_engine, [organisation_id], [user_id])
+    await admin_engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_metrics_get_unauthenticated_returns_401() -> None:
+    async with AsyncClient(
+        transport=ASGITransport(app=create_app()), base_url="http://pentagon.test"
+    ) as client:
+        response = await client.get(f"{settings.api_prefix}/engineering/metrics")
+    assert response.status_code == 401
