@@ -70,6 +70,7 @@ jobs:
       - name: Validate production Caddy configuration
         run: |
           docker run --rm \
+            --entrypoint caddy \
             --env PENTAGON_DOMAIN=pentagon.example.test \
             --volume "$PWD/infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
             caddy:2-alpine validate --config /etc/caddy/Caddyfile --adapter caddyfile
