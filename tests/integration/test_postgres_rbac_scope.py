@@ -19,14 +19,15 @@ from pentagon.core.security import hash_password
 
 PRINCIPALS = {
     # key: (organisation role, workspace role, expected objective.create, expected organisation.manage)
-    "member_viewer": ("member", "viewer", False, False),
-    "member_owner": ("member", "owner", True, False),
-    "owner_viewer": ("owner", "viewer", False, True),
-    "viewer_owner": ("viewer", "owner", True, False),
-    "admin_viewer": ("admin", "viewer", False, False),
-    "viewer_viewer": ("viewer", "viewer", False, False),
-    "rogue_viewer": ("unexpected-role", "viewer", False, False),
-    "member_rogue": ("member", "unexpected-role", False, False),
+    "member_viewer": ("member", "viewer", False, False, False),
+    "member_owner": ("member", "owner", True, False, True),
+    "owner_viewer": ("owner", "viewer", False, True, False),
+    "viewer_owner": ("viewer", "owner", True, False, True),
+    "admin_viewer": ("admin", "viewer", False, False, False),
+    "member_admin": ("member", "admin", True, False, True),
+    "viewer_viewer": ("viewer", "viewer", False, False, False),
+    "rogue_viewer": ("unexpected-role", "viewer", False, False, False),
+    "member_rogue": ("member", "unexpected-role", False, False, False),
 }
 
 
@@ -78,7 +79,7 @@ async def test_mixed_role_boundaries_do_not_escalate_privilege() -> None:
                 ],
             )
 
-            for key, (organisation_role, workspace_role, _, _) in PRINCIPALS.items():
+            for key, (organisation_role, workspace_role, _, _, _) in PRINCIPALS.items():
                 user_id = uuid4()
                 users[key] = user_id
                 await connection.execute(
@@ -167,6 +168,7 @@ async def test_mixed_role_boundaries_do_not_escalate_privilege() -> None:
                 workspace_role,
                 can_create,
                 can_manage_organisation,
+                can_read_metrics,
             ) in PRINCIPALS.items():
                 login = await client.post(
                     "/api/v1/auth/token",
@@ -193,6 +195,13 @@ async def test_mixed_role_boundaries_do_not_escalate_privilege() -> None:
                 assert (
                     "organisation.manage" in permissions
                 ) is can_manage_organisation, (key, sorted(permissions))
+
+                metrics = await client.get("/api/v1/engineering/metrics", headers=headers)
+                if can_read_metrics:
+                    assert metrics.status_code == 200, (key, metrics.status_code, metrics.text)
+                else:
+                    assert metrics.status_code == 403, (key, metrics.status_code, metrics.text)
+                    assert metrics.json()["detail"] == "Permission denied."
 
                 created = await client.post(
                     "/api/v1/objectives",
