@@ -1,0 +1,22 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      PENTAGON_DOMAIN: ${PENTAGON_DOMAIN:?Set PENTAGON_DOMAIN to the public HTTPS hostname}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - pentagon_caddy_data:/data
+      - pentagon_caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    networks: [application]
+
+volumes:
+  pentagon_caddy_data:
+  pentagon_caddy_config:

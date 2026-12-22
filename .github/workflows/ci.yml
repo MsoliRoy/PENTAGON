@@ -64,7 +64,16 @@ jobs:
           python -m pip install -e "simulation-poc[test]"
           pytest -q simulation-poc/tests
       - name: Validate Docker Compose configuration
-        run: docker compose config --quiet
+        run: |
+          docker compose config --quiet
+          PENTAGON_DOMAIN=pentagon.example.test docker compose -f compose.yaml -f compose.production.yaml config --quiet
+      - name: Validate production Caddy configuration
+        run: |
+          docker run --rm \
+            --entrypoint caddy \
+            --env PENTAGON_DOMAIN=pentagon.example.test \
+            --volume "$PWD/infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2-alpine validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Build API image
         run: docker build --file apps/api/Dockerfile --tag pentagon-api:ci .
       - name: Build isolated Mesa worker image

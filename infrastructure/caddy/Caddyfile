@@ -1,0 +1,22 @@
+{$PENTAGON_DOMAIN} {
+    encode zstd gzip
+
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        Strict-Transport-Security "max-age=31536000"
+        -Server
+    }
+
+    @private_api path /api/*
+    header @private_api Cache-Control "no-store"
+
+    reverse_proxy web:3000
+
+    log {
+        output stdout
+        format json
+    }
+}

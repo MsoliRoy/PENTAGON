@@ -53,6 +53,7 @@ Phase 5 adds the agent run control plane: idempotent run admission, approval-bou
 - [Phase 11 account recovery and session management](docs/engineering/PHASE_11_ACCOUNT_RECOVERY_AND_SESSION_MANAGEMENT.md)
 - [Phase 12 workspace token budgets](docs/engineering/PHASE_12_WORKSPACE_TOKEN_BUDGETS.md)
 - [Production configuration and deployment gate](docs/engineering/PRODUCTION_CONFIGURATION.md)
+- [Production HTTPS Compose overlay](compose.production.yaml)
 - [Phase 8 refresh-token lifecycle](docs/engineering/PHASE_8_REFRESH_TOKENS.md)
 - [Implementation audit](docs/engineering/IMPLEMENTATION_AUDIT.md)
 
