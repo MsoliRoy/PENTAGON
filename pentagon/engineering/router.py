@@ -13,7 +13,7 @@ router = APIRouter(tags=["engineering intelligence"])
 @router.get("/engineering/metrics", response_model=EngineeringMetricsRead)
 async def read_engineering_metrics(
     days: int = Query(default=30, ge=7, le=90),
-    context: RequestContext = Depends(require_permission("agent.run.read")),
+    context: RequestContext = Depends(require_permission("engineering.metrics.read")),
     session: AsyncSession = Depends(get_session),
 ) -> dict[str, object]:
     if days not in {7, 30, 90}:
@@ -21,11 +21,9 @@ async def read_engineering_metrics(
             status_code=422,
             detail="The reporting window must be 7, 30 or 90 days.",
         )
-    result = await get_engineering_metrics(
+    return await get_engineering_metrics(
         session,
         context.organisation_id,
         context.workspace_id,
         days=days,
     )
-    await session.commit()
-    return result

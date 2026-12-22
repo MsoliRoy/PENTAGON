@@ -10,6 +10,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
         "foresight.scenario.manage", "foresight.run.request", "foresight.run.read",
         "foresight.run.cancel", "foresight.worker.manage", "foresight.run.reconcile",
         "memory.read", "memory.write", "integration.manage", "audit.read",
+        "engineering.metrics.read",
     }),
     "admin": frozenset({
         "organisation.read", "workspace.read", "workspace.manage",
@@ -19,6 +20,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
         "foresight.scenario.manage", "foresight.run.request", "foresight.run.read",
         "foresight.run.cancel", "foresight.worker.manage",
         "memory.read", "memory.write", "audit.read",
+        "engineering.metrics.read",
     }),
     "member": frozenset({
         "organisation.read", "workspace.read", "objective.read", "objective.create",
