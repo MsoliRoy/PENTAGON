@@ -148,3 +148,23 @@ def test_member_has_same_audit_read_as_viewer() -> None:
     viewer = permissions_for_scope("viewer", "viewer")
     assert has_permission(member, "audit.read")
     assert has_permission(viewer, "audit.read")
+
+
+def test_engineering_metrics_read_is_restricted_to_workspace_owners_and_admins() -> None:
+    assert has_permission(
+        permissions_for_scope("member", "owner"), "engineering.metrics.read"
+    )
+    assert has_permission(
+        permissions_for_scope("member", "admin"), "engineering.metrics.read"
+    )
+    assert not has_permission(
+        permissions_for_scope("owner", "viewer"), "engineering.metrics.read"
+    )
+    assert not has_permission(
+        permissions_for_scope("owner", "member"), "engineering.metrics.read"
+    )
+
+
+def test_engineering_metrics_permission_is_workspace_scoped() -> None:
+    assert "engineering.metrics.read" in WORKSPACE_SCOPED_PERMISSIONS
+    assert "engineering.metrics.read" not in ORGANISATION_SCOPED_PERMISSIONS
