@@ -14,7 +14,7 @@ The endpoint requires `engineering.metrics.read`. The permission is granted to o
 
 - Runs and model-usage events are filtered by `created_at` within the selected UTC reporting window, inclusive of the current snapshot time.
 - Run states are reported independently: awaiting approval, queued, claimed, running, succeeded, failed and cancelled.
-- `terminal` is succeeded + failed + cancelled. `completed_attempts` is succeeded + failed. Success rate is succeeded / completed_attempts; cancelled runs are excluded from that denominator and are separately visible.
+- `terminal` is succeeded + failed + cancelled. `completed_runs` is succeeded + failed. Success rate is succeeded / completed_runs; cancelled runs are excluded from that denominator and are separately visible.
 - Average duration is a database aggregate over runs in the selected created-at window with valid start/completion timestamps. Negative durations are excluded.
 - Usage daily buckets are UTC calendar dates. Token counts are not monetary cost; monetary-cost authority remains the Roy AI Platform / General Intelligence Index.
 - Provider/model groups are ordered by total tokens and capped at 50; source groups are capped at 20. Both responses include total/returned/truncated metadata.

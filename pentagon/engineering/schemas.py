@@ -17,7 +17,7 @@ class EngineeringRunMetrics(BaseModel):
     succeeded: int
     failed: int
     cancelled: int
-    completed_attempts: int
+    completed_runs: int
     terminal: int
     success_rate_excludes_cancelled: bool
     success_rate_pct: float | None

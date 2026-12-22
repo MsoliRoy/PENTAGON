@@ -222,7 +222,7 @@ async def test_metrics_are_tenant_scoped_bounded_and_read_only(db_session) -> No
     assert metrics["runs"]["succeeded"] == 1
     assert metrics["runs"]["failed"] == 1
     assert metrics["runs"]["cancelled"] == 1
-    assert metrics["runs"]["completed_attempts"] == 2
+    assert metrics["runs"]["completed_runs"] == 2
     assert metrics["runs"]["terminal"] == 3
     assert metrics["runs"]["success_rate_pct"] == 50.0
     assert metrics["usage"]["total_tokens"] == 150

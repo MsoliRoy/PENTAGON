@@ -91,8 +91,8 @@ async def get_engineering_metrics(
     )
     average_duration = round(float(duration_ms), 1) if duration_ms is not None else None
 
-    completed_attempts = run_counts["succeeded"] + run_counts["failed"]
-    terminal = completed_attempts + run_counts["cancelled"]
+    completed_runs = run_counts["succeeded"] + run_counts["failed"]
+    terminal = completed_runs + run_counts["cancelled"]
 
     usage_scope = (
         runtime_models.ModelUsageEvent.organisation_id == organisation_id,
@@ -361,10 +361,10 @@ async def get_engineering_metrics(
             "succeeded": run_counts["succeeded"],
             "failed": run_counts["failed"],
             "cancelled": run_counts["cancelled"],
-            "completed_attempts": completed_attempts,
+            "completed_runs": completed_runs,
             "terminal": terminal,
             "success_rate_excludes_cancelled": True,
-            "success_rate_pct": _percentage(run_counts["succeeded"], completed_attempts),
+            "success_rate_pct": _percentage(run_counts["succeeded"], completed_runs),
             "average_duration_ms": average_duration,
         },
         "usage": {
