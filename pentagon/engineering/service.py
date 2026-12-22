@@ -20,12 +20,6 @@ def _percentage(numerator: int, denominator: int) -> float | None:
     return round((numerator / denominator) * 100, 1)
 
 
-def _average(values: list[float]) -> float | None:
-    if not values:
-        return None
-    return round(sum(values) / len(values), 1)
-
-
 async def get_engineering_metrics(
     session: AsyncSession,
     organisation_id: UUID,
@@ -54,18 +48,20 @@ async def get_engineering_metrics(
     for state in RUN_STATES:
         run_counts.setdefault(state, 0)
 
-    duration_rows = await session.execute(
-        select(runtime_models.AgentRun.started_at, runtime_models.AgentRun.completed_at).where(
+    duration_seconds = func.extract(
+        "epoch", runtime_models.AgentRun.completed_at - runtime_models.AgentRun.started_at
+    )
+    average_duration = await session.scalar(
+        select(func.avg(duration_seconds) * 1000).where(
             *run_scope,
             runtime_models.AgentRun.started_at.is_not(None),
             runtime_models.AgentRun.completed_at.is_not(None),
+            runtime_models.AgentRun.completed_at >= runtime_models.AgentRun.started_at,
         )
     )
-    durations_ms = []
-    for started_at, completed_at in duration_rows.all():
-        duration = (completed_at - started_at).total_seconds() * 1000
-        if duration >= 0:
-            durations_ms.append(duration)
+    average_duration_ms = (
+        round(float(average_duration), 1) if average_duration is not None else None
+    )
 
     terminal = run_counts["succeeded"] + run_counts["failed"] + run_counts["cancelled"]
     completed_attempts = run_counts["succeeded"] + run_counts["failed"]
@@ -250,7 +246,7 @@ async def get_engineering_metrics(
             "success_rate_pct": _percentage(succeeded, succeeded + failed),
         })
 
-    budget = await budget_service.get_workspace_budget(session, organisation_id, workspace_id, now=current)
+    budget = await budget_service.get_workspace_budget_snapshot(session, organisation_id, workspace_id, now=current)
 
     return {
         "generated_at": current,
@@ -266,7 +262,7 @@ async def get_engineering_metrics(
             "cancelled": run_counts["cancelled"],
             "terminal": terminal,
             "success_rate_pct": _percentage(run_counts["succeeded"], completed_attempts),
-            "average_duration_ms": _average(durations_ms),
+            "average_duration_ms": average_duration_ms,
         },
         "usage": {
             "events": usage_events,

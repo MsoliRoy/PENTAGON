@@ -21,11 +21,9 @@ async def read_engineering_metrics(
             status_code=422,
             detail="The reporting window must be 7, 30 or 90 days.",
         )
-    result = await get_engineering_metrics(
+    return await get_engineering_metrics(
         session,
         context.organisation_id,
         context.workspace_id,
         days=days,
     )
-    await session.commit()
-    return result
