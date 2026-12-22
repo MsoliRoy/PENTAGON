@@ -72,7 +72,7 @@ jobs:
           docker run --rm \
             --env PENTAGON_DOMAIN=pentagon.example.test \
             --volume "$PWD/infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
-            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+            caddy:2-alpine validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Build API image
         run: docker build --file apps/api/Dockerfile --tag pentagon-api:ci .
       - name: Build isolated Mesa worker image
