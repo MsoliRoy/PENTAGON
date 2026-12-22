@@ -6,7 +6,6 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-from pentagon.core.database import engine as application_engine
 from pentagon.engineering.service import get_engineering_metrics
 
 
@@ -29,7 +28,12 @@ async def test_postgres_metrics_are_tenant_scoped_and_do_not_write_budget_rows()
     created_at = now - timedelta(minutes=10)
     started_at = now - timedelta(minutes=5)
     completed_at = now - timedelta(minutes=4)
+    app_url = os.getenv("PENTAGON_TEST_APP_DATABASE_URL") or os.getenv("DATABASE_URL")
+    if not app_url:
+        pytest.skip("PostgreSQL engineering metrics test requires DATABASE_URL.")
+
     admin_engine = create_async_engine(migration_url)
+    app_engine = create_async_engine(app_url, pool_pre_ping=True)
 
     try:
         async with admin_engine.begin() as connection:
@@ -161,7 +165,7 @@ async def test_postgres_metrics_are_tenant_scoped_and_do_not_write_budget_rows()
                  "run_b": run_b, "agent_b": agent_b, "created": created_at},
             )
 
-        async with AsyncSession(application_engine, expire_on_commit=False) as session:
+        async with AsyncSession(app_engine, expire_on_commit=False) as session:
             await session.execute(
                 text("SELECT set_config('app.user_id', :value, true)"),
                 {"value": str(user_a)},
@@ -246,4 +250,5 @@ async def test_postgres_metrics_are_tenant_scoped_and_do_not_write_budget_rows()
                 text("DELETE FROM users WHERE id IN (:a, :b)"),
                 {"a": user_a, "b": user_b},
             )
+        await app_engine.dispose()
         await admin_engine.dispose()
