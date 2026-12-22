@@ -84,7 +84,9 @@ async def get_engineering_metrics(
             *run_scope,
             runtime_models.AgentRun.started_at.is_not(None),
             runtime_models.AgentRun.completed_at.is_not(None),
+            runtime_models.AgentRun.status.in_(("succeeded", "failed", "cancelled")),
             runtime_models.AgentRun.completed_at >= runtime_models.AgentRun.started_at,
+            runtime_models.AgentRun.completed_at <= current,
         )
     )
     average_duration = round(float(duration_ms), 1) if duration_ms is not None else None
