@@ -150,3 +150,13 @@ migration history was rewritten.
 PRODUCTION and NOT APPROVED FOR RELEASE pending operational acceptance,
 penetration testing, a fresh CI run on `b117bf6`, and (when a reviewer is
 available) the independent review of PRs #21 and #23.
+
+## 8. Engineering metrics read-only reconciliation — 22 December 2026
+
+The PENT-002 metrics remediation is being reconciled into this release line through draft PR #33, based on release-candidate head `410b330780864949506d2cacb93d8847f423b407`. The separate PR #32 is not merged and remains unchanged.
+
+The reconciliation adds a strictly read-only metrics endpoint, a SELECT-only monthly budget snapshot, SQL-backed duration aggregation, bounded agent/provider/source report groups, explicit success/cancellation denominators and UTC reporting semantics. The dedicated `engineering.metrics.read` permission is workspace-scoped and granted to workspace owners/admins only; organisation ownership does not override a member/viewer workspace role. Tests cover mixed-role endpoint authorization, PostgreSQL tenant filtering, and non-mutation of budget/period records while retaining the existing aggregate regression test.
+
+The release candidate's external TLS reverse-proxy contract is retained. The separate Caddy deployment overlay from PR #32 is deliberately not imported because it would introduce a competing edge topology before the hosting decision is made.
+
+The exact final PR #33 head must pass full CI. This reconciliation does not close the wider user-journey, independent security, staging, backup/restore, monitoring, WAF/rate-limit, penetration-test or production authorization gates. No merge or deployment is authorized by this update.
