@@ -108,6 +108,11 @@ async def _ensure_period(session: AsyncSession, budget: WorkspaceTokenBudget, *,
 
 
 async def get_workspace_budget(session: AsyncSession, organisation_id: UUID, workspace_id: UUID, *, now: datetime | None = None) -> dict[str, object]:
+    """Return the transactional budget snapshot, initialising rows when required.
+
+    This is intentionally retained for write workflows that reserve, settle or
+    administer budgets. Read-only reporting must use read_workspace_budget().
+    """
     current = now or datetime.now(UTC)
     budget = await _ensure_budget(session, organisation_id, workspace_id)
     period = await _ensure_period(session, budget, now=current)
@@ -118,6 +123,55 @@ async def get_workspace_budget(session: AsyncSession, organisation_id: UUID, wor
         "reserved_tokens": period.reserved_tokens,
         "consumed_tokens": period.consumed_tokens,
         "remaining_tokens": max(0, period.monthly_limit_tokens - period.consumed_tokens - period.reserved_tokens),
+    }
+
+
+async def read_workspace_budget(
+    session: AsyncSession,
+    organisation_id: UUID,
+    workspace_id: UUID,
+    *,
+    now: datetime | None = None,
+) -> dict[str, object]:
+    """Read a budget snapshot without creating rows, acquiring locks or mutating state.
+
+    A workspace without a persisted budget is represented using the configured
+    default and a zero-usage period. Provisioning and reservation workflows remain
+    responsible for creating the authoritative budget and period records.
+    """
+    current = now or datetime.now(UTC)
+    start = _period_start(current)
+    budget = await session.scalar(
+        select(WorkspaceTokenBudget).where(
+            WorkspaceTokenBudget.organisation_id == organisation_id,
+            WorkspaceTokenBudget.workspace_id == workspace_id,
+        )
+    )
+    period = await session.scalar(
+        select(WorkspaceTokenBudgetPeriod).where(
+            WorkspaceTokenBudgetPeriod.organisation_id == organisation_id,
+            WorkspaceTokenBudgetPeriod.workspace_id == workspace_id,
+            WorkspaceTokenBudgetPeriod.period_start == start,
+        )
+    )
+
+    enabled = budget.enabled if budget is not None else True
+    monthly_limit = (
+        period.monthly_limit_tokens
+        if period is not None
+        else budget.monthly_limit_tokens
+        if budget is not None
+        else settings.default_monthly_token_budget
+    )
+    reserved = period.reserved_tokens if period is not None else 0
+    consumed = period.consumed_tokens if period is not None else 0
+    return {
+        "enabled": enabled,
+        "monthly_limit_tokens": monthly_limit,
+        "period_start": start,
+        "reserved_tokens": reserved,
+        "consumed_tokens": consumed,
+        "remaining_tokens": max(0, monthly_limit - consumed - reserved),
     }
 
 
@@ -161,7 +215,6 @@ async def reserve_run_tokens(
         return existing
     budget = await _ensure_budget(session, organisation_id, workspace_id)
     period = await _ensure_period(session, budget, now=current)
-    # Byte-count allowance is conservative; exact model tokenization is provider-specific.
     per_attempt = max(0, payload_size_bytes) + PROMPT_OVERHEAD_TOKEN_UNITS + settings.max_output_tokens
     total_reserved = per_attempt * max_attempts
     available = period.monthly_limit_tokens - period.consumed_tokens - period.reserved_tokens
