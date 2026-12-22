@@ -5,6 +5,7 @@ Requires MIGRATION_DATABASE_URL (admin/migrator) and PENTAGON_TEST_APP_DATABASE_
 integration suites in this repository.
 """
 
+import asyncio
 import os
 import time
 from datetime import UTC, date, datetime, timedelta
@@ -20,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from pentagon.api.app import create_app
 from pentagon.core.config import settings
 from pentagon.core.request_context import RequestContext
+from pentagon.core.security import hash_password
 from pentagon.engineering.router import read_engineering_metrics
 from pentagon.engineering.service import get_engineering_metrics
 from pentagon.runtime import budget_service
@@ -635,4 +637,167 @@ async def test_scalability_10_100_1000_agents() -> None:
     finally:
         await _cleanup(admin_engine, [organisation_id], [user_id])
         await admin_engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_cancelled_metrics_request_leaves_no_writes() -> None:
+    admin_url, app_url = _urls()
+    admin_engine = create_async_engine(admin_url)
+    user_id, organisation_id, workspace_id = await _seed_scope(admin_engine)
+    await _seed_budget(admin_engine, organisation_id, workspace_id, limit=250_000)
+    before = await _budget_rows(admin_engine, organisation_id)
+    session = await _app_session(app_url, organisation_id, workspace_id)
+    context = RequestContext(
+        user_id=user_id,
+        organisation_id=organisation_id,
+        workspace_id=workspace_id,
+        organisation_role="owner",
+        workspace_role="owner",
+        permissions=frozenset({"agent.run.read"}),
+    )
+    task = asyncio.create_task(
+        read_engineering_metrics(days=30, context=context, session=session)
+    )
+    await asyncio.sleep(0)
+    task.cancel()
+    try:
+        await task
+    except asyncio.CancelledError:
+        pass
+    await session.rollback()
+    await session.close()
+    assert await _budget_rows(admin_engine, organisation_id) == before
+    await _cleanup(admin_engine, [organisation_id], [user_id])
+    await admin_engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_metrics_get_authorisation_viewer_403_owner_200() -> None:
+    admin_url, app_url = _urls()
+    if not os.getenv("DATABASE_URL"):
+        pytest.skip("Authorisation test requires DATABASE_URL for the application engine.")
+    admin_engine = create_async_engine(admin_url)
+    password = f"phase31-{uuid4().hex}-credential"
+    viewer_id, owner_id, organisation_id, workspace_id = uuid4(), uuid4(), uuid4(), uuid4()
+    suffix = uuid4().hex
+    async with admin_engine.begin() as connection:
+        for user_id, role in ((viewer_id, "viewer"), (owner_id, "owner")):
+            await connection.execute(
+                text(
+                    "INSERT INTO users (id, email, display_name, password_hash, is_active) "
+                    "VALUES (:id, :email, :name, :hash, true)"
+                ),
+                {"id": user_id, "email": f"{role}-{suffix}@example.test", "name": role.title(),
+                 "hash": hash_password(password)},
+            )
+        await connection.execute(
+            text(
+                "INSERT INTO organisations (id, kind, legal_name, slug) "
+                "VALUES (:id, 'company', 'Authz Org', :slug)"
+            ),
+            {"id": organisation_id, "slug": f"authz-{suffix}"},
+        )
+        await connection.execute(
+            text(
+                "INSERT INTO workspaces (id, organisation_id, name, slug) "
+                "VALUES (:id, :org, 'Authz Workspace', :slug)"
+            ),
+            {"id": workspace_id, "org": organisation_id, "slug": f"authz-ws-{suffix}"},
+        )
+        for user_id, role in ((viewer_id, "viewer"), (owner_id, "owner")):
+            await connection.execute(
+                text(
+                    "INSERT INTO organisation_memberships (id, organisation_id, user_id, role_key, status) "
+                    "VALUES (:id, :org, :user, :role, 'active')"
+                ),
+                {"id": uuid4(), "org": organisation_id, "user": user_id, "role": role},
+            )
+            await connection.execute(
+                text(
+                    "INSERT INTO workspace_memberships (id, workspace_id, user_id, role_key, status) "
+                    "VALUES (:id, :ws, :user, :role, 'active')"
+                ),
+                {"id": uuid4(), "ws": workspace_id, "user": user_id, "role": role},
+            )
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=create_app()), base_url="http://pentagon.test"
+        ) as client:
+            async def token_for(email: str) -> str:
+                login = await client.post(
+                    "/api/v1/auth/token", json={"email": email, "password": password}
+                )
+                assert login.status_code == 200, login.text
+                return login.json()["access_token"]
+
+            scope = {"X-Organisation-ID": str(organisation_id), "X-Workspace-ID": str(workspace_id)}
+            viewer = await client.get(
+                f"{settings.api_prefix}/engineering/metrics",
+                headers={**scope, "Authorization": f"Bearer {await token_for(f'viewer-{suffix}@example.test')}"},
+            )
+            owner = await client.get(
+                f"{settings.api_prefix}/engineering/metrics",
+                headers={**scope, "Authorization": f"Bearer {await token_for(f'owner-{suffix}@example.test')}"},
+            )
+        assert viewer.status_code == 403, viewer.text
+        assert owner.status_code == 200, owner.text
+    finally:
+        await _cleanup(admin_engine, [organisation_id], [viewer_id, owner_id])
+        await admin_engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_high_concurrency_snapshots_while_writer_updates() -> None:
+    admin_url, app_url = _urls()
+    admin_engine = create_async_engine(admin_url)
+    user_id, organisation_id, workspace_id = await _seed_scope(admin_engine)
+    await _seed_budget(admin_engine, organisation_id, workspace_id, limit=250_000)
+    await _seed_period(
+        admin_engine, organisation_id, workspace_id, limit=250_000, reserved=0, consumed=0
+    )
+    observed: set[int] = set()
+
+    async def writer() -> None:
+        session = await _app_session(app_url, organisation_id, workspace_id)
+        try:
+            for _ in range(20):
+                await session.execute(
+                    text(
+                        "UPDATE workspace_token_budget_periods "
+                        "SET reserved_tokens = reserved_tokens + 100 WHERE organisation_id = :org"
+                    ),
+                    {"org": organisation_id},
+                )
+                await asyncio.sleep(0.02)
+            await session.commit()
+        finally:
+            await session.close()
+
+    async def reader() -> None:
+        session = await _app_session(app_url, organisation_id, workspace_id)
+        try:
+            await session.execute(text("SET LOCAL statement_timeout = '3000ms'"))
+            for _ in range(10):
+                snapshot = await budget_service.get_workspace_budget_snapshot(
+                    session, organisation_id, workspace_id
+                )
+                observed.add(int(snapshot["reserved_tokens"]))
+                await asyncio.sleep(0.005)
+            await session.rollback()
+        finally:
+            await session.close()
+
+    await asyncio.gather(writer(), *(reader() for _ in range(5)))
+    assert observed == {0}, observed  # every reader saw one consistent pre-commit value
+    session = await _app_session(app_url, organisation_id, workspace_id)
+    try:
+        final = await budget_service.get_workspace_budget_snapshot(
+            session, organisation_id, workspace_id
+        )
+    finally:
+        await session.rollback()
+        await session.close()
+    assert final["reserved_tokens"] == 2_000
+    await _cleanup(admin_engine, [organisation_id], [user_id])
+    await admin_engine.dispose()
 
