@@ -3,6 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from pentagon.core.config import settings
+from pentagon.engineering.router import router as engineering_router
 from pentagon.foresight.router import router as foresight_router
 from pentagon.governance.approval_router import router as approval_router
 from pentagon.governance.router import router as audit_router
@@ -47,5 +48,6 @@ def create_app() -> FastAPI:
     app.include_router(audit_router, prefix=settings.api_prefix)
     app.include_router(approval_router, prefix=settings.api_prefix)
     app.include_router(runtime_router, prefix=settings.api_prefix)
+    app.include_router(engineering_router, prefix=settings.api_prefix)
     app.include_router(foresight_router, prefix=settings.api_prefix)
     return app
