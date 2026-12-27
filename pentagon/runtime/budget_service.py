@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from calendar import monthrange
 from datetime import UTC, date, datetime
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import and_, select
+from sqlalchemy import Select, and_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -107,14 +107,19 @@ async def _ensure_period(session: AsyncSession, budget: WorkspaceTokenBudget, *,
     return period
 
 
-def _workspace_budget_snapshot_statement(organisation_id: UUID, workspace_id: UUID, start: date):
+def _workspace_budget_snapshot_statement(
+    organisation_id: UUID, workspace_id: UUID, start: date
+) -> Select[bool, int, date | None, int | None, int | None, int | None]:
     """The single read-only SELECT behind get_workspace_budget_snapshot."""
     period_scope = (
         WorkspaceTokenBudgetPeriod.organisation_id == WorkspaceTokenBudget.organisation_id,
         WorkspaceTokenBudgetPeriod.workspace_id == WorkspaceTokenBudget.workspace_id,
         WorkspaceTokenBudgetPeriod.period_start == start,
     )
-    return (
+    # The OUTER JOIN makes the period columns nullable at runtime; the
+    # declared Select type records that nullability for callers.
+    return cast(
+        "Select[bool, int, date | None, int | None, int | None, int | None]",
         select(
             WorkspaceTokenBudget.enabled,
             WorkspaceTokenBudget.monthly_limit_tokens,
@@ -128,7 +133,7 @@ def _workspace_budget_snapshot_statement(organisation_id: UUID, workspace_id: UU
         .where(
             WorkspaceTokenBudget.organisation_id == organisation_id,
             WorkspaceTokenBudget.workspace_id == workspace_id,
-        )
+        ),
     )
 
 
