@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from calendar import monthrange
 from datetime import UTC, date, datetime
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import Select, and_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -105,6 +105,79 @@ async def _ensure_period(session: AsyncSession, budget: WorkspaceTokenBudget, *,
     if period.monthly_limit_tokens != budget.monthly_limit_tokens:
         period.monthly_limit_tokens = budget.monthly_limit_tokens
     return period
+
+
+def _workspace_budget_snapshot_statement(
+    organisation_id: UUID, workspace_id: UUID, start: date
+) -> Select[bool, int, date | None, int | None, int | None, int | None]:
+    """The single read-only SELECT behind get_workspace_budget_snapshot."""
+    period_scope = (
+        WorkspaceTokenBudgetPeriod.organisation_id == WorkspaceTokenBudget.organisation_id,
+        WorkspaceTokenBudgetPeriod.workspace_id == WorkspaceTokenBudget.workspace_id,
+        WorkspaceTokenBudgetPeriod.period_start == start,
+    )
+    # The OUTER JOIN makes the period columns nullable at runtime; the
+    # declared Select type records that nullability for callers.
+    return cast(
+        "Select[bool, int, date | None, int | None, int | None, int | None]",
+        select(
+            WorkspaceTokenBudget.enabled,
+            WorkspaceTokenBudget.monthly_limit_tokens,
+            WorkspaceTokenBudgetPeriod.period_start,
+            WorkspaceTokenBudgetPeriod.monthly_limit_tokens,
+            WorkspaceTokenBudgetPeriod.reserved_tokens,
+            WorkspaceTokenBudgetPeriod.consumed_tokens,
+        )
+        .select_from(WorkspaceTokenBudget)
+        .outerjoin(WorkspaceTokenBudgetPeriod, and_(*period_scope))
+        .where(
+            WorkspaceTokenBudget.organisation_id == organisation_id,
+            WorkspaceTokenBudget.workspace_id == workspace_id,
+        ),
+    )
+
+
+async def get_workspace_budget_snapshot(
+    session: AsyncSession,
+    organisation_id: UUID,
+    workspace_id: UUID,
+    *,
+    now: datetime | None = None,
+) -> dict[str, object]:
+    """Read the current workspace budget without creating, locking or updating rows.
+
+    A single SELECT over the budget and its current period keeps every reported
+    value consistent and never blocks on the row locks held by reservation work.
+    """
+    current = now or datetime.now(UTC)
+    start = _period_start(current)
+    row = (
+        await session.execute(
+            _workspace_budget_snapshot_statement(organisation_id, workspace_id, start)
+        )
+    ).first()
+    if row is None:
+        limit = settings.default_monthly_token_budget
+        return {
+            "enabled": True,
+            "monthly_limit_tokens": limit,
+            "period_start": start,
+            "reserved_tokens": 0,
+            "consumed_tokens": 0,
+            "remaining_tokens": limit,
+        }
+    enabled, budget_limit, period_start, period_limit, reserved, consumed = row
+    limit = int(period_limit if period_limit is not None else budget_limit)
+    reserved_tokens = int(reserved or 0)
+    consumed_tokens = int(consumed or 0)
+    return {
+        "enabled": bool(enabled),
+        "monthly_limit_tokens": limit,
+        "period_start": period_start or start,
+        "reserved_tokens": reserved_tokens,
+        "consumed_tokens": consumed_tokens,
+        "remaining_tokens": max(0, limit - consumed_tokens - reserved_tokens),
+    }
 
 
 async def get_workspace_budget(session: AsyncSession, organisation_id: UUID, workspace_id: UUID, *, now: datetime | None = None) -> dict[str, object]:
